@@ -104,13 +104,10 @@ test("opening the side reader in Conversation keeps its exact version and passag
   await expect(
     conversation.locator(".conversation-reply-target"),
   ).toContainText("v1");
-  await expect(
-    conversation
-      .getByRole("combobox", {
-        name: "Version for How do complex systems work?",
-      })
-      .locator("option"),
-  ).toHaveText(["v1", "v2"]);
+  const version = conversation.getByRole("combobox", {
+    name: "Version for How do complex systems work?",
+  });
+  await expect(version.locator("option")).toHaveText(["v1", "v2"]);
   await expect.poll(selection).toBe(passage);
   await page.screenshot({
     path: testInfo.outputPath("note-in-conversation.png"),
@@ -122,4 +119,12 @@ test("opening the side reader in Conversation keeps its exact version and passag
   await expect(
     page.getByRole("textbox", { name: "Your question" }),
   ).toHaveValue(/^What is /);
+  await page.keyboard.press("Escape");
+  await version.selectOption({ label: "v2" });
+  await expect(
+    conversation.locator(".conversation-reply-target"),
+  ).toContainText("v2");
+  await expect(
+    conversation.getByRole("button", { name: "Follow up here" }),
+  ).toHaveCount(0);
 });

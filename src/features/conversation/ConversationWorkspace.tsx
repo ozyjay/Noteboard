@@ -132,7 +132,7 @@ export function ConversationWorkspace({
               <p>Ask a question to create the first Note on this Board.</p>
             </div>
           )}
-          {path.map(({ note, version }, i) => {
+          {path.map(({ note, version }) => {
             const turn = { noteId: note.id, versionId: version.id };
             return (
               <ConversationTurn
@@ -151,7 +151,7 @@ export function ConversationWorkspace({
                   markReading,
                   setRevisionTarget,
                 }}
-                pinned={i < path.length - 1}
+                isReplyTarget={sameTurn(endpoint, turn)}
                 entryHighlight={
                   entryHighlight?.sourceId === note.id &&
                   entryHighlight.versionId === version.id

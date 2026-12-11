@@ -27,7 +27,7 @@ interface Props {
   note: Note;
   version: ResponseVersion;
   busy: boolean;
-  pinned: boolean;
+  isReplyTarget: boolean;
   entryHighlight?: Highlight;
   checked: boolean;
   bookmarked: boolean;
@@ -47,7 +47,7 @@ export const ConversationTurn = memo(function ConversationTurn({
   note,
   version,
   busy,
-  pinned,
+  isReplyTarget,
   entryHighlight,
   checked,
   bookmarked,
@@ -140,7 +140,7 @@ export const ConversationTurn = memo(function ConversationTurn({
             " · Imported · Original effort unknown"}
         </span>
         <label>
-          {pinned ? "Pinned version" : "Version"}
+          {isReplyTarget ? "Version" : "Pinned version"}
           <select
             aria-label={`Version for ${note.title ?? prompt}`}
             value={version.id}
@@ -152,7 +152,7 @@ export const ConversationTurn = memo(function ConversationTurn({
             {note.versions.map((entry, i) => (
               <option key={entry.id} value={entry.id}>
                 v{i + 1}
-                {entry.id === version.id && pinned ? " · Pinned" : ""}
+                {entry.id === version.id && !isReplyTarget ? " · Pinned" : ""}
               </option>
             ))}
           </select>
@@ -176,14 +176,16 @@ export const ConversationTurn = memo(function ConversationTurn({
         research={versionResearch(version)}
       />
       <div className="conversation-turn-actions">
-        <button
-          type="button"
-          className="secondary"
-          disabled={busy}
-          onClick={() => follow(turn)}
-        >
-          Follow up here
-        </button>
+        {!isReplyTarget && (
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy}
+            onClick={() => follow(turn)}
+          >
+            Follow up here
+          </button>
+        )}
         {highlight && (
           <button
             type="button"

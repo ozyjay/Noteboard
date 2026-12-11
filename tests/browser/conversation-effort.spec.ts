@@ -19,6 +19,10 @@ test("Conversation outline browsing keeps the reply target, and explicit follow-
   const composer = page.getByRole("region", { name: "Conversation composer" });
   const prompt = composer.getByLabel("Your question");
   const send = composer.getByRole("button", { name: "Send", exact: true });
+  const followUps = page
+    .getByRole("region", { name: "Conversation", exact: true })
+    .getByRole("button", { name: "Follow up here", exact: true });
+  await expect(followUps).toHaveCount(0);
   await prompt.fill("Explain a second turn about apples");
   await send.click();
   const reply = page.locator(".conversation-reply-target");
@@ -27,6 +31,7 @@ test("Conversation outline browsing keeps the reply target, and explicit follow-
     name: "Active conversation path",
   });
   await expect(outline.getByRole("button")).toHaveCount(2);
+  await expect(followUps).toHaveCount(1);
   await outline.getByRole("button").first().click();
   await expect(reply).toContainText("apples");
   const first = page.locator(".conversation-turn").first();
@@ -39,11 +44,17 @@ test("Conversation outline browsing keeps the reply target, and explicit follow-
     "aria-current",
     "location",
   );
-  await first.getByRole("button", { name: "Follow up here" }).click();
+  const earlierFollowUp = first.getByRole("button", { name: "Follow up here" });
+  await earlierFollowUp.click();
   await expect(outline.getByRole("button")).toHaveCount(1);
+  await expect(reply).toContainText("How do complex systems work?");
+  await expect(followUps).toHaveCount(0);
+  await expect(prompt).toBeFocused();
   await prompt.fill("Explain a different turn about pears");
   await send.click();
   await expect(reply).toContainText("pears");
+  await expect(followUps).toHaveCount(1);
+  await expect(earlierFollowUp).toBeVisible();
   await page
     .locator(".conversation-turn")
     .last()
