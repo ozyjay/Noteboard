@@ -14,6 +14,8 @@ test("Conversation outline browsing keeps the reply target, and explicit follow-
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Conversation", exact: true }).click();
+  const canvas = page.locator(".exploration");
+  await expect(canvas).toHaveCSS("opacity", "0");
   const composer = page.getByRole("region", { name: "Conversation composer" });
   const prompt = composer.getByLabel("Your question");
   const send = composer.getByRole("button", { name: "Send", exact: true });
@@ -30,6 +32,7 @@ test("Conversation outline browsing keeps the reply target, and explicit follow-
   const first = page.locator(".conversation-turn").first();
   await expect(first.locator(".conversation-question")).toBeFocused();
   await page.getByRole("button", { name: "Board", exact: true }).click();
+  await expect(canvas).toHaveCSS("opacity", "1");
   await page.getByRole("button", { name: "Conversation", exact: true }).click();
   await expect(reply).toContainText("apples");
   await expect(outline.getByRole("button").first()).toHaveAttribute(

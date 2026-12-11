@@ -9,6 +9,7 @@
   position: absolute;
   inset: 0;
   visibility: hidden;
+  opacity: 0;
   pointer-events: none;
 }
 
@@ -225,6 +226,9 @@
 .conversation-composer form .request-prompt {
   grid-column: 1;
   grid-row: 2;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
 }
 
 .conversation-composer form .modal-actions {
@@ -234,6 +238,13 @@
 }
 
 .conversation-composer textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
   min-height: 58px;
   max-height: 140px;
   resize: vertical;
