@@ -61,6 +61,8 @@ export default function App() {
     locate,
     changeMode,
     follow,
+    openConversation,
+    conversationEntry,
     reset: resetView,
   } = useWorkspaceView({ board, conversation, reader, mode, setMode });
   const effort = useEffortReview(
@@ -135,6 +137,7 @@ export default function App() {
   });
   useReaderHighlight({
     ...reader,
+    active: mode === "explore",
     composerOpen: !!composerState.modalComposer,
   });
   useDialogFocus(
@@ -176,7 +179,6 @@ export default function App() {
     disabled:
       busy ||
       mode !== "explore" ||
-      reader.readerExpanded ||
       reader.readerFocused ||
       !!reader.sourcePreview ||
       boardActions.renameDraft !== undefined ||
@@ -312,7 +314,7 @@ export default function App() {
             <BoardCanvas
               presentation={presentation}
               layout={layout}
-              readerExpanded={reader.readerExpanded || reader.readerFocused}
+              readerFocused={reader.readerFocused}
               nodes={nodes}
               edges={edges}
               trackDimensions={trackDimensions}
@@ -337,6 +339,7 @@ export default function App() {
                 branch={composerState.branch}
                 note={reader.note!}
                 onFollowUp={follow}
+                onOpenConversation={openConversation}
                 retrospective={
                   board &&
                   reader.version && (
@@ -357,6 +360,7 @@ export default function App() {
           </div>
           {mode === "conversation" && board && (
             <ConversationWorkspace
+              entry={conversationEntry}
               {...{
                 board,
                 conversation,

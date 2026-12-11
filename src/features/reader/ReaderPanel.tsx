@@ -3,7 +3,6 @@ import {
   ArrowRight,
   BookOpen,
   Maximize2,
-  Minimize2,
   Trash2,
   X,
 } from "lucide-react";
@@ -39,14 +38,13 @@ import { ResponseSurface } from "./ResponseSurface";
 import type { VersionReference } from "../../core/version-path";
 
 export interface ReaderPanelProps {
-  readerExpanded: boolean;
+  readerWidth: RefObject<number | undefined>;
   readerFocused: boolean;
   setReaderFocused: Dispatch<SetStateAction<boolean>>;
   board: Board | undefined;
   note: Note;
   busy: boolean;
   onDeleteNote: () => void;
-  setReaderExpanded: Dispatch<SetStateAction<boolean>>;
   setReaderId: Dispatch<SetStateAction<string | undefined>>;
   setAnchor: Dispatch<SetStateAction<Highlight | undefined>>;
   setHighlight: Dispatch<SetStateAction<Highlight | undefined>>;
@@ -72,16 +70,16 @@ export interface ReaderPanelProps {
   branch: (highlight: Highlight) => void;
   retrospective?: ReactNode;
   onFollowUp: (turn: VersionReference) => void;
+  onOpenConversation: (turn: VersionReference) => void;
 }
 export function ReaderPanel({
-  readerExpanded,
+  readerWidth,
   readerFocused,
   setReaderFocused,
   board,
   note,
   busy,
   onDeleteNote,
-  setReaderExpanded,
   setReaderId,
   setAnchor,
   setHighlight,
@@ -103,6 +101,7 @@ export function ReaderPanel({
   branch,
   retrospective,
   onFollowUp,
+  onOpenConversation,
 }: ReaderPanelProps) {
   const backButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -110,18 +109,16 @@ export function ReaderPanel({
   }, [readerFocused, note.id]);
   return (
     <NoteReader
-      expanded={readerExpanded || readerFocused}
-      className={`reader colour-${board!.notes.findIndex((n) => n.id === note.id) % 4} ${readerExpanded || readerFocused ? "reader-expanded" : ""} ${readerFocused ? "reader-focused" : ""}`}
+      expanded={readerFocused}
+      savedWidth={readerWidth}
+      className={`reader colour-${board!.notes.findIndex((n) => n.id === note.id) % 4} ${readerFocused ? "reader-expanded reader-focused" : ""}`}
     >
       <div className="panel-head">
         {readerFocused && (
           <button
             ref={backButton}
             className="back-to-board"
-            onClick={() => {
-              setReaderFocused(false);
-              setReaderExpanded(false);
-            }}
+            onClick={() => setReaderFocused(false)}
           >
             <ArrowLeft size={16} /> Back to Board
           </button>
@@ -146,12 +143,16 @@ export function ReaderPanel({
         </button>
         <button
           hidden={readerFocused}
-          aria-label={readerExpanded ? "Collapse Note" : "Expand Note"}
-          title={readerExpanded ? "Return to side panel" : "Fill workspace"}
-          aria-pressed={readerExpanded}
-          onClick={() => setReaderExpanded((value) => !value)}
+          aria-label="Open in Conversation"
+          title="Open in Conversation"
+          disabled={busy}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() =>
+            version &&
+            onOpenConversation({ noteId: note.id, versionId: version.id })
+          }
         >
-          {readerExpanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+          <Maximize2 size={18} />
         </button>
         <button
           aria-label="Close Note"

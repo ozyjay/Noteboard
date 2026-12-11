@@ -19,6 +19,7 @@ import {
 import type { VersionReference } from "../../core/version-path";
 import type { ReaderPanelProps } from "../reader/ReaderPanel";
 import { ResponseSurface } from "../reader/ResponseSurface";
+import { findReaderHighlightRange } from "../reader/useReaderHighlight";
 import { EffortHistory } from "../effort-review/EffortHistory";
 import { turnKey } from "./useConversation";
 
@@ -27,6 +28,7 @@ interface Props {
   version: ResponseVersion;
   busy: boolean;
   pinned: boolean;
+  entryHighlight?: Highlight;
   checked: boolean;
   bookmarked: boolean;
   jump: (turn: VersionReference) => void;
@@ -46,6 +48,7 @@ export const ConversationTurn = memo(function ConversationTurn({
   version,
   busy,
   pinned,
+  entryHighlight,
   checked,
   bookmarked,
   jump,
@@ -67,6 +70,17 @@ export const ConversationTurn = memo(function ConversationTurn({
   );
   const turn = { noteId: note.id, versionId: version.id };
   const prompt = versionPrompt(note, version);
+  useEffect(() => {
+    const root = readerSurface.current;
+    const selection = window.getSelection();
+    if (!root || !selection || !entryHighlight) return;
+    const range = findReaderHighlightRange(root, entryHighlight);
+    if (!range) return;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    range.startContainer.parentElement?.scrollIntoView({ block: "nearest" });
+    setHighlight(entryHighlight);
+  }, [entryHighlight]);
   useEffect(() => {
     if (!highlight) return;
     function clearSelection() {

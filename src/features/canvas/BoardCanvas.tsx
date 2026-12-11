@@ -16,7 +16,7 @@ import { NoteCard, type CardNode } from "./NoteCard";
 import type { CanvasPresentation, NoteViewMode } from "./useBoardCanvas";
 
 interface Props {
-  readerExpanded: boolean;
+  readerFocused: boolean;
   nodes: CardNode[];
   edges: HighlightFlowEdge[];
   trackDimensions: (changes: NodeChange<CardNode>[]) => void;
@@ -31,7 +31,7 @@ interface Props {
   presentation: CanvasPresentation;
 }
 export function BoardCanvas({
-  readerExpanded,
+  readerFocused,
   nodes,
   edges,
   trackDimensions,
@@ -57,7 +57,7 @@ export function BoardCanvas({
         event.metaKey ||
         event.ctrlKey ||
         event.altKey ||
-        readerExpanded ||
+        readerFocused ||
         layout.locked ||
         layout.disabled ||
         (target instanceof Element &&
@@ -77,7 +77,7 @@ export function BoardCanvas({
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   }, [
-    readerExpanded,
+    readerFocused,
     layout.locked,
     layout.disabled,
     layout.snapToGrid,
@@ -124,7 +124,7 @@ export function BoardCanvas({
   return (
     <div
       className="canvas"
-      inert={readerExpanded || undefined}
+      inert={readerFocused || undefined}
       onKeyDown={(event) => {
         if (
           (event.target as HTMLElement).closest(

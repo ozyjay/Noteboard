@@ -1,6 +1,22 @@
 import { useEffect } from "react";
+import type { Highlight } from "../../core/model";
 import { findHighlightRange } from "../../core/selection";
 import type { useReader } from "./useReader";
+
+export function findReaderHighlightRange(root: HTMLElement, anchor: Highlight) {
+  const exact = findHighlightRange(root, anchor);
+  if (exact) return exact;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    const start = node.data.indexOf(anchor.text);
+    if (start < 0) continue;
+    const range = document.createRange();
+    range.setStart(node, start);
+    range.setEnd(node, start + anchor.text.length);
+    return range;
+  }
+}
 
 export function useReaderHighlight({
   readerId,
@@ -12,6 +28,7 @@ export function useReaderHighlight({
   composerOpen,
   revisionTarget,
   setHighlight,
+  active,
 }: Pick<
   ReturnType<typeof useReader>,
   | "readerId"
@@ -22,39 +39,24 @@ export function useReaderHighlight({
   | "highlight"
   | "revisionTarget"
   | "setHighlight"
-> & { composerOpen: boolean }) {
+> & { composerOpen: boolean; active: boolean }) {
   useEffect(() => {
+    if (!active) return;
     setHighlight(undefined);
     if (!anchor || !note || !readerSurface.current) return;
-    const root = readerSurface.current;
-    let range = findHighlightRange(root, anchor);
-    if (!range) {
-      const sel = window.getSelection();
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      while (walker.nextNode()) {
-        const n = walker.currentNode as Text;
-        const start = n.data.indexOf(anchor.text);
-        if (start >= 0) {
-          range = document.createRange();
-          range.setStart(n, start);
-          range.setEnd(n, start + anchor.text.length);
-          break;
-        }
-      }
-      sel?.removeAllRanges();
-    }
+    const range = findReaderHighlightRange(readerSurface.current, anchor);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
     if (range) {
-      const s = window.getSelection();
-      s?.removeAllRanges();
-      s?.addRange(range);
+      selection?.addRange(range);
       range.startContainer.parentElement?.scrollIntoView({
         block: "center",
         behavior: "smooth",
       });
     }
-  }, [readerId, anchor, note, version?.id]);
+  }, [active, readerId, anchor, note, version?.id]);
   useEffect(() => {
-    if (!highlight || composerOpen || revisionTarget) return;
+    if (!active || !highlight || composerOpen || revisionTarget) return;
     const clearDeselectedHighlight = () => {
       const root = readerSurface.current;
       const selection = window.getSelection();
@@ -75,6 +77,7 @@ export function useReaderHighlight({
       document.removeEventListener("selectionchange", clearDeselectedHighlight);
   }, [
     Boolean(highlight),
+    active,
     composerOpen,
     Boolean(revisionTarget),
     readerId,

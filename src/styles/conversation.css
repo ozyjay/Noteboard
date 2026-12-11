@@ -195,6 +195,7 @@
 
 .conversation-turn .reader-response {
   padding-inline: 0;
+  font-size: calc(14px * var(--reading-scale));
 }
 
 .conversation-turn-actions {

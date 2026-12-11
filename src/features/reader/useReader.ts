@@ -22,7 +22,7 @@ export function useReader(
     versionId: string;
     mode: RevisionMode;
   }>();
-  const [readerExpanded, setReaderExpanded] = useState(false);
+  const readerWidth = useRef<number>(undefined);
   const [readerFocused, setReaderFocused] = useState(false);
   const [readerId, setReaderId] = useState<string>(),
     [highlight, setHighlight] = useState<Highlight>(),
@@ -32,7 +32,7 @@ export function useReader(
   useEffect(() => {
     setContinuationTarget("");
     if (!readerId) {
-      setReaderExpanded(false);
+      readerWidth.current = undefined;
       setReaderFocused(false);
     }
   }, [readerId]);
@@ -112,8 +112,7 @@ export function useReader(
     setReaderVersionId,
     revisionTarget,
     setRevisionTarget,
-    readerExpanded,
-    setReaderExpanded,
+    readerWidth,
     readerId,
     setReaderId,
     highlight,

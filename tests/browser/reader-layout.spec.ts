@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("Note reader resizes by dragging and keyboard and keeps its width after expanding", async ({
+test("Note reader resizes by dragging and keyboard and keeps its width after Conversation", async ({
   page,
 }, testInfo) => {
   await page.goto("/");
@@ -37,11 +37,14 @@ test("Note reader resizes by dragging and keyboard and keeps its width after exp
   await expect
     .poll(async () => (await reader.boundingBox())!.width)
     .toBe(resized);
-  await page.getByRole("button", { name: "Expand Note", exact: true }).click();
-  await expect(handle).toHaveCount(0);
   await page
-    .getByRole("button", { name: "Collapse Note", exact: true })
+    .getByRole("button", { name: "Open in Conversation", exact: true })
     .click();
+  await expect(
+    page.getByRole("region", { name: "Conversation", exact: true }),
+  ).toBeVisible();
+  await expect(handle).toHaveCount(0);
+  await page.getByRole("button", { name: "Board", exact: true }).click();
   expect((await reader.boundingBox())!.width).toBe(resized);
   await page.screenshot({
     path: testInfo.outputPath("resized-note-reader.png"),
@@ -64,34 +67,53 @@ test("Note reader resizes by dragging and keyboard and keeps its width after exp
   await expect(page.locator(".reader-response")).toHaveText(source!);
 });
 
-test("expanded Note fills the workspace and retains passage navigation", async ({
+test("opening the side reader in Conversation keeps its exact version and passage", async ({
   page,
 }, testInfo) => {
   await page.goto("/");
-  await page
-    .getByRole("button", { name: "How do complex systems work?", exact: true })
-    .click();
-  const sourceText = await page.locator(".reader-response").textContent();
-  await page.getByRole("button", { name: "Expand Note", exact: true }).click();
-  const reader = (await page.locator(".reader").boundingBox())!;
-  const body = (await page.locator(".exploration").boundingBox())!;
-  expect(reader.width).toBe(body.width);
-  expect(reader.height).toBe(body.height);
-  await expect(page.locator(".reader-response")).toHaveText(sourceText!);
-  await page.screenshot({ path: testInfo.outputPath("expanded-note.png") });
-  await page
-    .getByRole("button", { name: "Collapse Note", exact: true })
-    .click();
-  expect((await page.locator(".reader").boundingBox())!.width).toBeLessThan(
-    body.width,
-  );
-  await page.getByRole("button", { name: "Close Note" }).click();
+  await expect(page.getByText("Saved locally", { exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    const boards = JSON.parse(localStorage.getItem("inquiry.boards")!);
+    const versions = boards[0].notes[0].versions;
+    versions.push({
+      ...versions[0],
+      id: crypto.randomUUID(),
+      basedOnVersionId: versions[0].id,
+      text: "Newer version of the root response.",
+    });
+    localStorage.setItem("inquiry.boards", JSON.stringify(boards));
+  });
+  await page.reload();
   await page.getByRole("button", { name: "Fit View", exact: true }).click();
   await page.locator(".edge-label").first().click();
-  await page.getByRole("button", { name: "Expand Note", exact: true }).click();
-  expect(await page.evaluate(() => getSelection()?.toString())).not.toBe("");
-  await page.locator(".reader-response").evaluate((root) => {
-    root.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+  const selection = () => page.evaluate(() => getSelection()?.toString());
+  await expect.poll(selection).not.toBe("");
+  const passage = await selection();
+  const sourceText = await page.locator(".reader-response").textContent();
+  await page
+    .getByRole("button", { name: "Open in Conversation", exact: true })
+    .click();
+  const conversation = page.getByRole("region", {
+    name: "Conversation",
+    exact: true,
+  });
+  await expect(conversation.locator(".conversation-question")).toBeFocused();
+  await expect(conversation.locator(".reader-response")).toHaveText(
+    sourceText!,
+  );
+  await expect(
+    conversation.locator(".conversation-reply-target"),
+  ).toContainText("v1");
+  await expect(
+    conversation
+      .getByRole("combobox", {
+        name: "Version for How do complex systems work?",
+      })
+      .locator("option"),
+  ).toHaveText(["v1", "v2"]);
+  await expect.poll(selection).toBe(passage);
+  await page.screenshot({
+    path: testInfo.outputPath("note-in-conversation.png"),
   });
   await expect(
     page.getByRole("button", { name: "Explore this passage" }),

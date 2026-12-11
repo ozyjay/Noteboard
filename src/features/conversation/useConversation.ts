@@ -1,10 +1,15 @@
 import { useMemo, useRef, useState } from "react";
-import { response, type Board } from "../../core/model";
+import { response, type Board, type Highlight } from "../../core/model";
 import {
   pathIndex,
   resolveVersionPath,
   type VersionReference,
 } from "../../core/version-path";
+
+export interface ConversationEntry {
+  turn: VersionReference;
+  highlight?: Highlight;
+}
 
 export function sameTurn(a: VersionReference | undefined, b: VersionReference) {
   return a?.noteId === b.noteId && a.versionId === b.versionId;

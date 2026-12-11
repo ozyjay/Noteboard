@@ -83,14 +83,16 @@ test("appearance previews, cancels, saves and follows system changes after reope
   await page
     .getByRole("button", { name: "How do complex systems work?", exact: true })
     .click();
-  await page.getByRole("button", { name: "Expand Note", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Open in Conversation", exact: true })
+    .click();
   expect(
     await page
       .locator(".reader-response")
       .evaluate((element) => parseFloat(getComputedStyle(element).fontSize)),
   ).toBeGreaterThan(18);
   await page.screenshot({
-    path: testInfo.outputPath("dark-expanded-note.png"),
+    path: testInfo.outputPath("dark-conversation-note.png"),
   });
   expect(
     await page

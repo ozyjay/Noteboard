@@ -62,10 +62,10 @@ test("tables keep words intact, scroll within the reader and preserve Highlight 
         overflow: getComputedStyle(element).overflowX,
       };
     });
-  for (const expanded of [false, true]) {
-    if (expanded)
+  for (const inConversation of [false, true]) {
+    if (inConversation)
       await page
-        .getByRole("button", { name: "Expand Note", exact: true })
+        .getByRole("button", { name: "Open in Conversation", exact: true })
         .click();
     const layout = await measure();
     expect(layout.words.every((lines) => lines === 1)).toBe(true);
@@ -99,7 +99,7 @@ test("tables keep words intact, scroll within the reader and preserve Highlight 
   await page
     .getByRole("button", { name: "Create branch", exact: true })
     .click();
-  await page.getByRole("button", { name: "Back to Board" }).click();
+  await page.getByRole("button", { name: "Board", exact: true }).click();
   await expect(page.getByText("Saved locally", { exact: true })).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "Fit View", exact: true }).click();

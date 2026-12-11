@@ -1,4 +1,10 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
 export function ReaderTools({
   compact,
@@ -19,16 +25,18 @@ export function ReaderTools({
 
 export function NoteReader({
   expanded,
+  savedWidth,
   className,
   children,
 }: {
   expanded: boolean;
+  savedWidth: RefObject<number | undefined>;
   className: string;
   children: ReactNode;
 }) {
   const reader = useRef<HTMLElement>(null);
   const drag = useRef<{ x: number; width: number } | null>(null);
-  const [width, setWidth] = useState<number>();
+  const [width, setWidth] = useState(savedWidth.current);
   const [workspaceWidth, setWorkspaceWidth] = useState(0);
   const [resizing, setResizing] = useState(false);
   useLayoutEffect(() => {
@@ -57,6 +65,10 @@ export function NoteReader({
   const actualWidth = clamp(
     width ?? Math.min(640, Math.max(420, workspaceWidth * 0.4)),
   );
+  function resize(next: number) {
+    savedWidth.current = next;
+    setWidth(next);
+  }
   return (
     <aside
       ref={reader}
@@ -85,9 +97,7 @@ export function NoteReader({
           }}
           onPointerMove={(event) => {
             if (!drag.current) return;
-            setWidth(
-              clamp(drag.current.width + drag.current.x - event.clientX),
-            );
+            resize(clamp(drag.current.width + drag.current.x - event.clientX));
           }}
           onPointerUp={(event) => {
             if (event.currentTarget.hasPointerCapture(event.pointerId)) {
@@ -111,7 +121,7 @@ export function NoteReader({
             const next = widths[event.key];
             if (next === undefined) return;
             event.preventDefault();
-            setWidth(clamp(next));
+            resize(clamp(next));
           }}
         />
       )}
