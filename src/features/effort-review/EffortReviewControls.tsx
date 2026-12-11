@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { thinkingEffortLabel } from "../../components/ThinkingEffort";
 import {
   TaskTypeSchema,
   taskTypes,
@@ -7,13 +8,27 @@ import {
   ReviewModeSchema,
   type ReviewMode,
 } from "../../core/effort-review/records";
-import type { EffortReview, useReviewDecision } from "./useEffortReview";
+import {
+  reviewBlocked,
+  type EffortReview,
+  type useReviewDecision,
+} from "./useEffortReview";
 
 export const modeLabel: Record<ReviewMode, string> = {
   off: "Off",
   advisory: "Advisory",
   required: "Review required",
 };
+
+export function ReviewModeHelp() {
+  return (
+    <p className="muted">
+      Advisory gives a recommendation without requiring a decision. Review
+      required pauses sending when effort is too low or the review is
+      inconclusive.
+    </p>
+  );
+}
 
 export function ReviewModePicker({
   label,
@@ -56,24 +71,28 @@ export function ReviewModePicker({
 export function EffortReviewControls({
   review,
   effort,
+  busy = false,
 }: {
   review: ReturnType<typeof useReviewDecision>;
   effort: EffortReview;
+  busy?: boolean;
 }) {
   const [choosingTask, setChoosingTask] = useState(false);
   const taskPicker = useRef<HTMLSelectElement>(null);
   useEffect(() => {
     if (choosingTask) taskPicker.current?.focus();
   }, [choosingTask]);
-  const { preview, choice, choose, blocked } = review;
+  const { preview, choice, choose, assessorName } = review;
   if (!preview || preview.mode === "off") return null;
   const { assessment } = preview;
   const recommendation = assessment.recommended;
-  const awaitingChoice = assessment.status === "insufficient" && !choice;
+  const needsReview =
+    !review.assessOnSend && !review.assessing && reviewBlocked(preview, choice);
   const showTaskType =
-    review.offerTaskType || review.taskType || (choosingTask && recommendation);
-  const assessorName =
-    review.assessor?.provider === "ollama" ? "Ollama" : "ChatGPT";
+    review.taskType ||
+    (review.offerTaskType && !recommendation) ||
+    (choosingTask && recommendation);
+  const recommendationLabel = thinkingEffortLabel(recommendation);
   return (
     <section className="effort-review" aria-label="EffortReview">
       <strong>
@@ -84,28 +103,34 @@ export function EffortReviewControls({
       </strong>
       <p role="status">
         {assessment.rationale}
-        {recommendation && ` Recommended effort: ${recommendation}.`}
+        {recommendation &&
+          choice !== "apply" &&
+          ` Recommended effort: ${recommendationLabel}.`}
         {review.assessOnSend &&
-          ` Send will ask ${assessorName} to assess the task first.`}
+          ` Assess with ${assessorName} first, or choose the task type yourself.`}
         {review.assessing && ` Assessing with ${assessorName}…`}
         {review.assessmentError && ` ${review.assessmentError}`}
         {review.retryAssessment &&
           preview.mode === "advisory" &&
           " You can send using the current effort."}
-        {blocked &&
-          !review.assessing &&
-          (awaitingChoice
-            ? " Choose how to proceed before sending."
-            : " Send is paused until this request can be assessed.")}
-        {choice === "apply" && ` The request will use ${recommendation}.`}
-        {choice === "keep" && " The request will use the current selection."}
+        {needsReview &&
+          (assessment.status === "insufficient"
+            ? " Choose an effort before sending."
+            : review.offerTaskType
+              ? " Choose a task type to continue."
+              : " Resolve the issue above to continue.")}
+        {choice === "apply" &&
+          ` The request will use ${recommendationLabel} (recommended).`}
+        {choice === "keep" &&
+          ` The request will use ${thinkingEffortLabel(review.selectedEffort)}.`}
       </p>
       {showTaskType ? (
-        <label>
+        <label className="effort-task-type">
           Task type
           <select
             ref={taskPicker}
             value={review.taskType ?? ""}
+            disabled={busy}
             onChange={(event) => {
               const value = event.target.value;
               review.chooseTask(
@@ -127,6 +152,7 @@ export function EffortReviewControls({
           <button
             type="button"
             className="secondary"
+            disabled={busy}
             onClick={() => setChoosingTask(true)}
           >
             Change task type
@@ -146,6 +172,7 @@ export function EffortReviewControls({
         <button
           type="button"
           className="secondary"
+          disabled={busy}
           onClick={review.retryAssessment}
         >
           Retry assessment
@@ -158,33 +185,47 @@ export function EffortReviewControls({
               type="button"
               className="secondary"
               aria-pressed={choice === "keep"}
+              disabled={busy}
               onClick={() => choose("keep")}
             >
-              Keep current
+              {review.selectedEffort
+                ? `Keep ${thinkingEffortLabel(review.selectedEffort)}`
+                : "Keep model default"}
             </button>
             <button
               type="button"
               className="secondary"
               aria-pressed={choice === "apply"}
+              disabled={busy}
               onClick={() => choose("apply")}
             >
-              Apply recommendation
+              Use {recommendationLabel}
             </button>
-            {(choice || awaitingChoice) && (
-              <button type="button" onClick={review.resetDecision}>
-                Cancel review decision
+            {choice && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={review.resetDecision}
+              >
+                Clear decision
               </button>
             )}
           </div>
         )}
-      {blocked && (
-        <ReviewModePicker
-          label="Board effort policy"
-          inherit
-          value={effort.override}
-          onChange={effort.setBoardMode}
-          disabled={effort.saving}
-        />
+      {needsReview && (
+        <details className="effort-board-policy">
+          <summary>Change Board policy</summary>
+          <ReviewModePicker
+            label="Board effort policy"
+            inherit
+            value={effort.override}
+            onChange={effort.setBoardMode}
+            disabled={busy || effort.saving}
+          />
+          <p className="muted small">
+            Applies to this request and future requests on this Board.
+          </p>
+        </details>
       )}
     </section>
   );

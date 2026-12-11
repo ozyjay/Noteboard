@@ -1,5 +1,9 @@
 import type { Board } from "../../core/model";
-import { modeLabel, ReviewModePicker } from "./EffortReviewControls";
+import {
+  modeLabel,
+  ReviewModeHelp,
+  ReviewModePicker,
+} from "./EffortReviewControls";
 import type { EffortReview } from "./useEffortReview";
 
 export function ReviewPolicyDialog({
@@ -44,10 +48,7 @@ export function ReviewPolicyDialog({
             </button>
           </p>
         )}
-        <p className="muted small">
-          Advisory offers recommendations before sending. Review required pauses
-          send when an effort decision or assessment is needed.
-        </p>
+        <ReviewModeHelp />
         <div className="modal-actions">
           <button
             className="primary"

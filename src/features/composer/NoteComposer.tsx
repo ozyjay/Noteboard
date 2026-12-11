@@ -8,6 +8,7 @@ import {
 } from "react";
 import { bridge } from "../../bridge";
 import { ResearchInputs } from "../../components/ResearchInputs";
+import { thinkingEffortLabel } from "../../components/ThinkingEffort";
 import { ComposerModelControls } from "./ComposerModelControls";
 import { ResponseProfilePicker } from "../../components/ResponseProfilePicker";
 import { profileInstructions } from "../../core/response-profiles";
@@ -101,6 +102,26 @@ export function NoteComposer({
         inline={inline}
       />
     );
+  const canSubmit =
+    !busy &&
+    !composerDiscovering &&
+    !composerReading &&
+    !!prompt.trim() &&
+    !review.blocked;
+  const modelLabel =
+    composerModelOptions.get(composer.model) ?? "Provider default";
+  const effortLabel = review.recommendedOverride
+    ? `${thinkingEffortLabel(review.recommendedOverride)} (recommended)`
+    : thinkingEffortLabel(composer.reasoningEffort);
+  const requestLabel =
+    settings.provider === "demo"
+      ? "Synthetic demo"
+      : settings.provider === "chatgpt"
+        ? `${modelLabel} · ${effortLabel}`
+        : modelLabel;
+  const submitLabel =
+    review.assessmentAction ??
+    (inline ? "Send" : composer.highlight ? "Create branch" : "Ask & explore");
   return (
     <ComposerFrame
       inline={inline}
@@ -165,7 +186,7 @@ export function NoteComposer({
                 e.nativeEvent.keyCode !== 229
               ) {
                 e.preventDefault();
-                if (!e.repeat && !busy && !review.blocked && prompt.trim())
+                if (!e.repeat && canSubmit)
                   e.currentTarget.form?.requestSubmit();
               }
             }}
@@ -173,19 +194,11 @@ export function NoteComposer({
           />
         </label>
         <p id={hintId} className="muted keyboard-hint">
-          Enter to send · Shift+Enter for a new line
+          {canSubmit &&
+            `Enter to ${submitLabel[0].toLowerCase()}${submitLabel.slice(1)} · `}
+          Shift+Enter for a new line
         </p>
-        <RequestOptions
-          inline={inline}
-          label={
-            settings.provider === "demo"
-              ? "Synthetic demo"
-              : [
-                  composer.model || "Provider default",
-                  composer.reasoningEffort || "Model default",
-                ].join(" · ")
-          }
-        >
+        <RequestOptions inline={inline} label={requestLabel}>
           <ResponseProfilePicker
             value={composer.responseProfile}
             disabled={busy}
@@ -231,6 +244,7 @@ export function NoteComposer({
             </p>
           </details>
           <ComposerModelControls
+            recommendedOverride={review.recommendedOverride}
             {...{
               settings,
               composer,
@@ -253,11 +267,7 @@ export function NoteComposer({
             )}
           <div className="composer-meta">
             <span>
-              {settings.provider === "demo" ? "Synthetic demo" : composer.model}{" "}
-              {settings.provider === "chatgpt" && composer.reasoningEffort
-                ? `· ${composer.reasoningEffort} thinking `
-                : ""}
-              · ~
+              {requestLabel} · ~
               {board
                 ? estimateTokens(
                     buildContext(
@@ -325,7 +335,7 @@ export function NoteComposer({
             </p>
           )}
         </RequestOptions>
-        <EffortReviewControls effort={effort} review={review} />
+        <EffortReviewControls effort={effort} review={review} busy={busy} />
         {error && (
           <p className="form-error" role="alert">
             {error}
@@ -358,30 +368,13 @@ export function NoteComposer({
               </button>
             )
           )}
-          <button
-            className="primary"
-            disabled={
-              busy ||
-              composerDiscovering ||
-              composerReading ||
-              !prompt.trim() ||
-              review.blocked
-            }
-          >
+          <button className="primary" disabled={!canSubmit}>
             {busy ? (
               <LoaderCircle className="spin" size={16} />
             ) : (
               <ArrowUpRight size={16} />
             )}{" "}
-            {busy
-              ? "Exploring…"
-              : review.assessOnSend
-                ? "Assess task"
-                : inline
-                  ? "Send"
-                  : composer.highlight
-                    ? "Create branch"
-                    : "Ask & explore"}
+            {busy ? "Exploring…" : submitLabel}
           </button>
         </div>
       </form>

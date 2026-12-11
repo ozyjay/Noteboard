@@ -28,11 +28,29 @@
 }
 .modal form > label,
 .chatgpt-settings label,
+.effort-settings label,
 .form-columns label {
   display: block;
   font-size: 11px;
   color: var(--text-secondary);
   margin-top: 20px;
+}
+.effort-settings {
+  min-inline-size: 0;
+  margin: 20px 0 0;
+  padding: 0 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+.effort-settings legend {
+  padding-inline: 4px;
+  font-weight: 600;
+}
+.effort-settings label:first-of-type {
+  margin-top: 8px;
+}
+.effort-settings section button {
+  margin-top: 8px;
 }
 .modal input,
 .modal select,

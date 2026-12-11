@@ -286,6 +286,31 @@
   margin: 6px 0;
 }
 
+.effort-task-type,
+.effort-board-policy label {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.effort-review select {
+  max-inline-size: 100%;
+}
+
+.effort-actions button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.effort-task-type,
+.effort-review > button,
+.effort-actions,
+.effort-board-policy,
+.effort-board-policy label {
+  margin-top: 8px;
+}
+
 .effort-history,
 .retrospective-effort,
 .document-effort-history {

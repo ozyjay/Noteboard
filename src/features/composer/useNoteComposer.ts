@@ -238,7 +238,6 @@ export function useNoteComposer({
       return;
     }
     try {
-      review.resetDecision();
       setSubmitting(true);
       const result = await generate(input, "explore", review.submission);
       const n = completedNote(

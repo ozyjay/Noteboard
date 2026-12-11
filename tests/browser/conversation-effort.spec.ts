@@ -160,6 +160,7 @@ test("required review gates inference and stale decisions, then saves the reques
         provider: "chatgpt" as const,
         model: "mock-model",
         chatgptAccountId: "account",
+        reasoningEffort: "low" as const,
         effortReviewMode: "required" as const,
       },
     },
@@ -179,13 +180,33 @@ test("required review gates inference and stale decisions, then saves the reques
   await expect(send).toBeDisabled();
   await expect(
     page.getByRole("region", { name: "EffortReview" }),
-  ).toContainText("Recommended effort: high");
+  ).toContainText("Recommended effort: High");
   await prompt.press("Enter");
   expect(await requests()).toHaveLength(0);
-  await page.getByRole("button", { name: "Apply recommendation" }).click();
+  const requestOptions = page.locator(
+    ".conversation-request-options > summary",
+  );
+  await expect(requestOptions).toHaveText("Request options · Mock model · Low");
+  await page.getByRole("button", { name: "Use High" }).click();
+  await expect(requestOptions).toHaveText(
+    "Request options · Mock model · High (recommended)",
+  );
+  await requestOptions.click();
+  await expect(page.getByLabel("Note thinking effort")).toHaveValue("low");
+  await expect(
+    page.getByText(
+      "Selected effort is Low. This request will use High from the review.",
+    ),
+  ).toBeVisible();
+  await requestOptions.click();
+  await page.getByRole("button", { name: "Clear decision" }).click();
+  await expect(send).toBeDisabled();
+  await expect(requestOptions).toHaveText("Request options · Mock model · Low");
+  await page.getByRole("button", { name: "Use High" }).click();
   await expect(send).toBeEnabled();
   await prompt.fill("Formally verify the other proposition");
   await expect(send).toBeDisabled();
+  await expect(requestOptions).toHaveText("Request options · Mock model · Low");
   await prompt.fill("Formally verify the proposition");
   await expect(send).toBeDisabled();
   await prompt.fill("Make it better");
@@ -194,7 +215,7 @@ test("required review gates inference and stale decisions, then saves the reques
     page.getByRole("region", { name: "EffortReview" }),
   ).toContainText("could not classify");
   await prompt.fill("Formally verify the proposition");
-  await page.getByRole("button", { name: "Apply recommendation" }).click();
+  await page.getByRole("button", { name: "Use High" }).click();
   await send.click();
   await expect.poll(async () => (await requests()).length).toBe(1);
   expect((await requests())[0].settings.reasoningEffort).toBe("high");
@@ -202,15 +223,16 @@ test("required review gates inference and stale decisions, then saves the reques
     .locator(".conversation-turn")
     .last()
     .locator(".effort-history summary");
+  await expect(record).toHaveText("Requested effort · High");
   await record.click();
   await expect(
     page.locator(".conversation-turn").last().locator(".effort-history"),
   ).toContainText("Applied recommendation");
   await expect(
     page.locator(".conversation-turn").last().locator(".effort-history"),
-  ).toContainText("Model default");
+  ).toContainText("Selected effortLow");
   await prompt.fill("An unclassified follow-up");
-  await page.getByText(/Request options · mock-model/).click();
+  await requestOptions.click();
   await page.getByLabel("Note model").selectOption("no-effort");
   await expect(
     page.getByRole("region", { name: "EffortReview" }),
@@ -223,9 +245,9 @@ test("required review gates inference and stale decisions, then saves the reques
   await expect(create).toBeDisabled();
   await expect(
     synthesis.getByRole("region", { name: "EffortReview" }),
-  ).toContainText("Recommended effort: medium");
+  ).toContainText("Recommended effort: Medium");
   expect(await requests()).toHaveLength(2);
-  await synthesis.getByRole("button", { name: "Keep current" }).click();
+  await synthesis.getByRole("button", { name: "Keep Low" }).click();
   await create.click();
   await expect.poll(async () => (await requests()).length).toBe(3);
   expect((await requests())[2]).toMatchObject({

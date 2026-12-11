@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { ReasoningEffortSchema, type ReasoningEffort } from "../core/model";
 import { type ModelChoice } from "../core/providers";
 
@@ -11,12 +12,18 @@ const labels: Record<ReasoningEffort, string> = {
   max: "Maximum",
   ultra: "Ultra",
 };
-const label = (value: string) => labels[value as ReasoningEffort] || value;
+export function thinkingEffortLabel(value?: string) {
+  if (!value) return "Model default";
+  return Object.hasOwn(labels, value)
+    ? labels[value as ReasoningEffort]
+    : value;
+}
 
 export function ThinkingEffort({
   choices,
   model,
   value,
+  recommendedOverride,
   onChange,
   disabled,
   ariaLabel,
@@ -24,10 +31,12 @@ export function ThinkingEffort({
   choices: ModelChoice[];
   model: string;
   value?: ReasoningEffort;
+  recommendedOverride?: ReasoningEffort;
   onChange: (value?: ReasoningEffort) => void;
   disabled: boolean;
   ariaLabel: string;
 }) {
+  const overrideHintId = useId();
   const metadata = choices.find(
     (choice) => typeof choice !== "string" && choice.id === model,
   );
@@ -41,6 +50,7 @@ export function ThinkingEffort({
       Thinking effort
       <select
         aria-label={ariaLabel}
+        aria-describedby={recommendedOverride ? overrideHintId : undefined}
         value={value ?? ""}
         disabled={disabled || !model}
         onChange={(event) =>
@@ -53,12 +63,12 @@ export function ThinkingEffort({
       >
         <option value="">
           {defaultLevel
-            ? `Model default (${label(defaultLevel)})`
+            ? `Model default (${thinkingEffortLabel(defaultLevel)})`
             : "Model default"}
         </option>
         {unlisted && (
           <option value={value} disabled>
-            {label(value)} (support unconfirmed)
+            {thinkingEffortLabel(value)} (support unconfirmed)
           </option>
         )}
         {levels?.map((level) => (
@@ -68,10 +78,16 @@ export function ThinkingEffort({
             title={level.description}
             disabled={!ReasoningEffortSchema.safeParse(level.effort).success}
           >
-            {label(level.effort)}
+            {thinkingEffortLabel(level.effort)}
           </option>
         ))}
       </select>
+      {recommendedOverride && (
+        <span id={overrideHintId} className="muted small">
+          Selected effort is {thinkingEffortLabel(value)}. This request will use{" "}
+          {thinkingEffortLabel(recommendedOverride)} from the review.
+        </span>
+      )}
       {model && levels === undefined && (
         <span className="muted small">
           Thinking levels were not provided for this model. Refresh models to

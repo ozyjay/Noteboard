@@ -11,25 +11,40 @@ import {
   type Settings,
 } from "../../core/model";
 import { useChatGPTModels } from "../../model-discovery";
-import { ThinkingEffort } from "../../components/ThinkingEffort";
+import {
+  ThinkingEffort,
+  thinkingEffortLabel,
+} from "../../components/ThinkingEffort";
 import { modeLabel } from "./EffortReviewControls";
 import { recordReview, type EffortReview } from "./useEffortReview";
 
 export function EffortHistory({ review }: { review: EffortReviewRecord }) {
   return (
     <details className="effort-history">
-      <summary>Effort record · {modeLabel[review.mode]}</summary>
+      <summary>
+        {review.provider === "chatgpt" && review.decision !== "retrospective"
+          ? `Requested effort · ${thinkingEffortLabel(review.requested)}`
+          : `Effort record · ${modeLabel[review.mode]}`}
+      </summary>
       <dl>
         <dt>Provider and selected model</dt>
         <dd>
           {review.provider} · {review.selectedModel || "Provider default"}
         </dd>
         <dt>Selected effort</dt>
-        <dd>{review.selected ?? "Model default"}</dd>
+        <dd>{thinkingEffortLabel(review.selected ?? undefined)}</dd>
         <dt>Advertised default</dt>
-        <dd>{review.advertisedDefault ?? "Unknown"}</dd>
+        <dd>
+          {review.advertisedDefault
+            ? thinkingEffortLabel(review.advertisedDefault)
+            : "Unknown"}
+        </dd>
         <dt>Recommendation</dt>
-        <dd>{review.recommended ?? "None recorded"}</dd>
+        <dd>
+          {review.recommended
+            ? thinkingEffortLabel(review.recommended)
+            : "None recorded"}
+        </dd>
         <dt>Decision</dt>
         <dd>
           {
@@ -42,19 +57,12 @@ export function EffortHistory({ review }: { review: EffortReviewRecord }) {
             }[review.decision]
           }
         </dd>
-        {review.decision !== "retrospective" && (
-          <>
-            <dt>Explicitly requested effort</dt>
-            <dd>{review.requested ?? "None sent"}</dd>
-            <dt>Effective effort</dt>
-            <dd>Unknown</dd>
-          </>
-        )}
         <dt>Rationale</dt>
         <dd>{review.rationale}</dd>
         <dt>Policy and method</dt>
         <dd>
-          Policy v{review.policyVersion} · {review.assessorVersion}
+          {modeLabel[review.mode]} · Policy v{review.policyVersion} ·{" "}
+          {review.assessorVersion}
         </dd>
         <dt>Assessed</dt>
         <dd>{new Date(review.assessedAt).toLocaleString("en-AU")}</dd>

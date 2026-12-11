@@ -213,7 +213,6 @@ export function NoteRevision({
           review.startAssessment();
           return;
         }
-        review.resetDecision();
         const result = await generate(request, "explore", review.submission);
         onSave({
           ...common,
@@ -373,6 +372,7 @@ export function NoteRevision({
                   choices={choices}
                   model={model}
                   value={reasoningEffort}
+                  recommendedOverride={review.recommendedOverride}
                   onChange={setReasoningEffort}
                   disabled={busy || discovering}
                   ariaLabel="Revision thinking effort"
@@ -398,7 +398,7 @@ export function NoteRevision({
               onLoading={setReadingFiles}
             />
           )}
-          <EffortReviewControls {...{ review, effort }} />
+          <EffortReviewControls {...{ review, effort, busy }} />
           {busy && (
             <div className="generation-progress" role="status">
               <LoaderCircle className="spin" size={18} />
@@ -427,11 +427,10 @@ export function NoteRevision({
             >
               {mode === "edit"
                 ? "Save edited version"
-                : review.assessOnSend
-                  ? "Assess task"
-                  : mode === "improve"
+                : (review.assessmentAction ??
+                  (mode === "improve"
                     ? "Check & improve"
-                    : "Generate new version"}
+                    : "Generate new version"))}
             </button>
           </div>
         </form>

@@ -155,6 +155,15 @@ export function reviewChoice(
   return decision.choice;
 }
 
+export function requestedEffort(
+  settings: Pick<Settings, "provider" | "reasoningEffort">,
+  recommendation?: Settings["reasoningEffort"],
+  choice?: ReviewChoice,
+) {
+  if (settings.provider !== "chatgpt") return;
+  return choice === "apply" ? recommendation : settings.reasoningEffort;
+}
+
 export function useReviewDecision(effort: EffortReview, input?: ReviewInput) {
   const [decision, setDecision] = useState<ReviewDecision>();
   const [manual, setManual] = useState<BoundInterpretation>();
@@ -187,6 +196,7 @@ export function useReviewDecision(effort: EffortReview, input?: ReviewInput) {
   );
   const assessOnSend =
     canAssess && !model.attempt && !model.running && !effort.saving;
+  const assessorName = assessor?.provider === "ollama" ? "Ollama" : "ChatGPT";
   function startAssessment() {
     if (
       !input ||
@@ -226,6 +236,15 @@ export function useReviewDecision(effort: EffortReview, input?: ReviewInput) {
   return {
     preview,
     choice,
+    selectedEffort: input?.settings.reasoningEffort,
+    recommendedOverride:
+      input && choice === "apply"
+        ? requestedEffort(
+            input.settings,
+            preview?.assessment.recommended,
+            choice,
+          )
+        : undefined,
     submission,
     offerTaskType: base?.assessment.uncertainty === "task",
     taskType:
@@ -233,8 +252,13 @@ export function useReviewDecision(effort: EffortReview, input?: ReviewInput) {
         ? selectedTask.value.taskType
         : undefined,
     chooseTask,
-    assessor,
+    assessorName,
     assessOnSend,
+    assessmentAction: model.running
+      ? "Assessing…"
+      : assessOnSend
+        ? `Assess with ${assessorName}`
+        : undefined,
     assessing: model.running,
     assessmentError: model.attempt?.error,
     retryAssessment:

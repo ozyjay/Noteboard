@@ -13,6 +13,7 @@ export function ComposerModelControls({
   composerModelOptions,
   discoverComposerModels,
   composerModels,
+  recommendedOverride,
 }: {
   settings: Settings;
   composer: ComposerDraft;
@@ -22,6 +23,7 @@ export function ComposerModelControls({
   composerModelOptions: Map<string, string>;
   discoverComposerModels: () => Promise<void>;
   composerModels: ModelChoice[];
+  recommendedOverride?: Settings["reasoningEffort"];
 }) {
   if (settings.provider === "demo") return null;
   return (
@@ -70,6 +72,7 @@ export function ComposerModelControls({
           choices={composerModels}
           model={composer.model}
           value={composer.reasoningEffort}
+          recommendedOverride={recommendedOverride}
           disabled={busy || composerDiscovering}
           onChange={(reasoningEffort) =>
             setComposer(

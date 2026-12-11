@@ -9,6 +9,7 @@ import {
 } from "../../core/generation-progress";
 import {
   recordReview,
+  requestedEffort,
   reviewBlocked,
   reviewChoice,
   type EffortReview,
@@ -58,12 +59,11 @@ export function useGeneration(
     const { messages, settings } = input;
     const requestSettings = {
       ...settings,
-      reasoningEffort:
-        settings.provider === "chatgpt"
-          ? choice === "apply"
-            ? preview.assessment.recommended
-            : settings.reasoningEffort
-          : undefined,
+      reasoningEffort: requestedEffort(
+        settings,
+        preview.assessment.recommended,
+        choice,
+      ),
       webSearch: settings.provider === "chatgpt" && settings.webSearch === true,
     };
     validateRequestFeatures({

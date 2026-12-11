@@ -86,8 +86,8 @@ export function EffortAssessorSettings({
         <>
           <p className="muted small">
             {assessor.provider === "chatgpt"
-              ? "When the rules are unsure, Send shares your current query and request kind with ChatGPT in a separate call that may use your plan allowance."
-              : "When the rules are unsure, Send asks the selected local Ollama model to assess your current query and request kind."}
+              ? "When the rules are unsure, Assess with ChatGPT shares your current prompt and request type in a separate call. The assessor uses its model’s default thinking effort and may use your plan allowance."
+              : "When the rules are unsure, Assess with Ollama sends your current prompt and request type to the selected local model."}
           </p>
           {assessor.provider === "ollama" && (
             <label>

@@ -137,7 +137,6 @@ export function useSynthesis({
           review.startAssessment();
           return;
         }
-        review.resetDecision();
         const result = await generate(request, "synthesis", review.submission);
         text = result.text;
         model = result.model;

@@ -99,11 +99,11 @@ Double-click a Note's heading in the reader to rename it inline. Enter or clicki
 
 Open **Conversation** to read and continue the Board's active path. Use the outline, bookmarks or Board-wide search to find a turn, and **Locate on Board** to open its exact version on the canvas. **Follow up here** sets the composer target. Sending from an earlier turn creates a new child at that point.
 
-Set the workspace effort policy in **Provider settings**, or set a Board override through **More → EffortReview policy**. Advisory offers request-local recommendations. Review required pauses Send for unresolved assessments on models with effort controls. When there is no effort control, the inapplicable status explains why the request can proceed. Open the effort record beside a completed Note or synthesis version to see which setting was selected, recommended and requested.
+Set the workspace effort policy under **Provider settings → Effort review**, or set a Board override through **More → EffortReview policy**. Advisory offers recommendations without requiring a decision. Review required pauses sending when effort is too low or when the review is inconclusive. Choosing the recommendation updates the composer’s request summary for that reply. Open **Requested effort** beside a completed ChatGPT Note or synthesis version to see the original selection and the review decision.
 
 When EffortReview is unsure about the task, choose a **Task type**. Use **Change task type** to revise an earlier recommendation. The task type affects the effort recommendation for this request.
 
-To use a model for assessment, choose Ollama or ChatGPT under **Provider settings → Effort assessor** and select a model. The assessor receives the current query and request kind. ChatGPT assessment uses a separate request that can count towards your plan allowance. Ollama assessment connects to the local server. When the rules are unsure, use **Assess task** and review the result before sending the answer request. If assessment fails, choose the task type or retry. Advisory also allows sending with the current effort.
+To use a model for assessment, choose Ollama or ChatGPT under **Provider settings → Effort review → Effort assessor**, then select a model. The assessor receives the current prompt and request type. ChatGPT assessment uses the assessor model’s default effort and can count towards your plan allowance. Ollama assessment connects to the local server. When the rules are unsure, use **Assess with ChatGPT** or **Assess with Ollama**, then review the result before sending the answer request. If assessment fails, choose the task type or retry. Advisory also allows sending with the current effort.
 
 ## Data and failures
 

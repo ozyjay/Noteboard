@@ -179,6 +179,7 @@ export function SynthesisDialog({
                 choices={catalogue.choices}
                 model={model}
                 value={effortLevel}
+                recommendedOverride={review.recommendedOverride}
                 onChange={setEffortLevel}
                 disabled={busy || catalogue.loading}
                 ariaLabel="Synthesis thinking effort"
@@ -191,7 +192,7 @@ export function SynthesisDialog({
             </>
           )}
           {format !== "journey" && (
-            <EffortReviewControls {...{ review, effort }} />
+            <EffortReviewControls {...{ review, effort, busy }} />
           )}
           {error && <p className="form-error">{error}</p>}
           {busy && (
@@ -220,9 +221,9 @@ export function SynthesisDialog({
               )}{" "}
               {busy
                 ? "Synthesising…"
-                : format !== "journey" && review.assessOnSend
-                  ? "Assess task"
-                  : "Create artefact"}
+                : ((format !== "journey"
+                    ? review.assessmentAction
+                    : undefined) ?? "Create artefact")}
             </button>
           </div>
         </form>

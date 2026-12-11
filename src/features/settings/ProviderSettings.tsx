@@ -10,7 +10,10 @@ import { type Settings } from "../../core/model";
 import { type ModelChoice } from "../../core/providers";
 import { ChatGPTSettings } from "./ChatGPTSettings";
 import { EffortAssessorSettings } from "./EffortAssessorSettings";
-import { ReviewModePicker } from "../effort-review/EffortReviewControls";
+import {
+  ReviewModeHelp,
+  ReviewModePicker,
+} from "../effort-review/EffortReviewControls";
 
 interface Props {
   accountBusy: boolean;
@@ -233,28 +236,38 @@ export function ProviderSettings({
                 }
               />
               <p className="muted">
-                Higher effort can take longer and use more of your plan.
-                Supported levels vary by model; Model default lets the model
-                choose.
+                This sets the default thinking effort for answers. Higher effort
+                can take longer and use more of your plan.
               </p>
             </>
           )}
-          <ReviewModePicker
-            label="Workspace effort policy"
-            value={settingsDraft.effortReviewMode ?? "off"}
-            onChange={(effortReviewMode) =>
-              setSettingsDraft((current) => ({ ...current, effortReviewMode }))
-            }
-          />
-          {bridge.assessTask && (
-            <EffortAssessorSettings
-              settings={settingsDraft}
+          <fieldset className="effort-settings">
+            <legend>Effort review</legend>
+            <ReviewModePicker
+              label="Workspace effort policy"
+              value={settingsDraft.effortReviewMode ?? "off"}
               disabled={accountBusy}
-              onChange={(effortAssessor) =>
-                setSettingsDraft((current) => ({ ...current, effortAssessor }))
+              onChange={(effortReviewMode) =>
+                setSettingsDraft((current) => ({
+                  ...current,
+                  effortReviewMode,
+                }))
               }
             />
-          )}
+            <ReviewModeHelp />
+            {bridge.assessTask && (
+              <EffortAssessorSettings
+                settings={settingsDraft}
+                disabled={accountBusy}
+                onChange={(effortAssessor) =>
+                  setSettingsDraft((current) => ({
+                    ...current,
+                    effortAssessor,
+                  }))
+                }
+              />
+            )}
+          </fieldset>
           <label>
             Custom instructions
             <textarea
