@@ -11,6 +11,7 @@ import {
   useEffect,
   useRef,
   type Dispatch,
+  type ReactNode,
   type RefObject,
   type SetStateAction,
 } from "react";
@@ -35,6 +36,7 @@ import { type RevisionMode } from "./NoteRevision";
 import { NoteTitle } from "./NoteTitle";
 import { ReaderVersionTools } from "./ReaderVersionTools";
 import { ResponseSurface } from "./ResponseSurface";
+import type { VersionReference } from "../../core/version-path";
 
 export interface ReaderPanelProps {
   readerExpanded: boolean;
@@ -68,6 +70,8 @@ export interface ReaderPanelProps {
   continuationTarget: string;
   setContinuationTarget: Dispatch<SetStateAction<string>>;
   branch: (highlight: Highlight) => void;
+  retrospective?: ReactNode;
+  onFollowUp: (turn: VersionReference) => void;
 }
 export function ReaderPanel({
   readerExpanded,
@@ -97,6 +101,8 @@ export function ReaderPanel({
   continuationTarget,
   setContinuationTarget,
   branch,
+  retrospective,
+  onFollowUp,
 }: ReaderPanelProps) {
   const backButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -200,6 +206,18 @@ export function ReaderPanel({
           board={board}
           read={read}
         />
+        {version && (
+          <button
+            type="button"
+            className="secondary reader-follow-up"
+            disabled={busy}
+            onClick={() =>
+              onFollowUp({ noteId: note.id, versionId: version.id })
+            }
+          >
+            Follow up here
+          </button>
+        )}
         {response(readingNote!).origin === "imported" && (
           <p className="muted">
             Imported from ChatGPT · Model:{" "}
@@ -271,9 +289,15 @@ export function ReaderPanel({
               .filter((e) => e.source === note.id)
               .map((e) => (
                 <div key={e.id}>
-                  <button onClick={() => setAnchor(e.highlight)}>
-                    “{edgeLabel(e)}”
-                  </button>
+                  {e.kind === "native-continuation" ? (
+                    <button onClick={() => read(e.source, e.sourceVersionId)}>
+                      {edgeLabel(e)}
+                    </button>
+                  ) : (
+                    <button onClick={() => setAnchor(e.highlight)}>
+                      “{edgeLabel(e)}”
+                    </button>
+                  )}
                   {e.kind === "continuation" && e.highlight && (
                     <button
                       disabled={busy}
@@ -302,6 +326,7 @@ export function ReaderPanel({
           readingNote={readingNote}
           note={note}
         />
+        {retrospective}
       </div>
       <HighlightActions
         readerFocused={readerFocused}

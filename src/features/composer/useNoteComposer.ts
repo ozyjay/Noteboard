@@ -1,6 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type SetStateAction,
+} from "react";
 import { bridge } from "../../bridge";
-import { buildContext } from "../../core/context";
+import { buildContext, pathVersions } from "../../core/context";
 import {
   highlightLabel,
   type Board,
@@ -19,12 +25,21 @@ import { useChatGPTModels } from "../../model-discovery";
 import { errorText } from "../workspace/browser-actions";
 
 import type { Generate } from "../generation/useGeneration";
+import type { VersionReference } from "../../core/version-path";
+import {
+  useReviewDecision,
+  type EffortReview,
+  type ReviewInput,
+} from "../effort-review/useEffortReview";
 
 export function useNoteComposer({
   board,
   settings,
   ready,
   busy,
+  inline,
+  replyTarget,
+  effort,
   generate,
   changeBoard,
   onCreated,
@@ -34,13 +49,53 @@ export function useNoteComposer({
   settings: Settings;
   ready: boolean;
   busy: boolean;
+  inline: boolean;
+  replyTarget?: VersionReference;
+  effort: EffortReview;
   generate: Generate;
   changeBoard: (fn: (board: Board) => Board) => void;
   onCreated: (note: Note) => void;
   setError: (error: string) => void;
 }) {
-  const [composer, setComposer] = useState<ComposerDraft | null>(null),
-    [prompt, setPrompt] = useState("");
+  const [modalComposer, setModalComposer] = useState<ComposerDraft | null>(
+    null,
+  );
+  const [modalPrompt, setModalPrompt] = useState("");
+  const [inlineDraft, setInlineDraft] = useState<ComposerDraft | null>(null);
+  const [inlinePrompt, setInlinePrompt] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  useEffect(() => {
+    const resetModel = (draft: ComposerDraft | null) =>
+      draft && {
+        ...draft,
+        model: settings.model,
+        reasoningEffort: settings.reasoningEffort,
+        webSearch:
+          settings.provider === "chatgpt" && settings.webSearch !== false,
+      };
+    setInlineDraft(resetModel);
+    setModalComposer(resetModel);
+  }, [settings.provider, settings.chatgptAccountId]);
+  const inlineActive = inline && !modalComposer;
+  const composer = inlineActive
+    ? (inlineDraft ?? initialDraft())
+    : modalComposer;
+  const prompt = inlineActive ? inlinePrompt : modalPrompt;
+  const setPrompt = inlineActive ? setInlinePrompt : setModalPrompt;
+  function setComposer(action: SetStateAction<ComposerDraft | null>) {
+    if (inlineActive)
+      setInlineDraft((draft) =>
+        typeof action === "function" ? action(draft ?? initialDraft()) : action,
+      );
+    else setModalComposer(action);
+  }
+  function resetComposer() {
+    setModalComposer(null);
+    setModalPrompt("");
+    setInlineDraft(null);
+    setInlinePrompt("");
+    review.reset();
+  }
   const [localComposerModels, setComposerModels] = useState<ModelChoice[]>([]);
   const [localComposerDiscovering, setComposerDiscovering] = useState(false);
   const composerCatalogue = useChatGPTModels(settings, ready && !!composer);
@@ -70,12 +125,11 @@ export function useNoteComposer({
       typeof choice === "string" ? choice : choice.name,
     );
   const composerSession = useRef(0);
-  function openComposer(highlight?: Highlight, newBoard = false) {
-    composerSession.current += 1;
-    setComposerModels([]);
-    setComposerDiscovering(false);
-    setComposerReading(false);
-    setComposer({
+  function initialDraft(
+    highlight?: Highlight,
+    newBoard = false,
+  ): ComposerDraft {
+    return {
       responseProfile: newBoard ? "explore" : boardProfile(board),
       customInstructions: settings.customInstructions,
       highlight,
@@ -84,7 +138,15 @@ export function useNoteComposer({
       webSearch:
         settings.provider === "chatgpt" && settings.webSearch !== false,
       files: [],
-    });
+    };
+  }
+  function openComposer(highlight?: Highlight, newBoard = false) {
+    composerSession.current += 1;
+    setComposerModels([]);
+    setComposerDiscovering(false);
+    setComposerReading(false);
+    review.reset();
+    setModalComposer(initialDraft(highlight, newBoard));
   }
   async function discoverComposerModels() {
     if (!composer) return;
@@ -109,67 +171,109 @@ export function useNoteComposer({
       if (session === composerSession.current) setComposerDiscovering(false);
     }
   }
+  const source = inlineActive ? replyTarget : modalComposer?.highlight;
+  const path =
+    board && source
+      ? pathVersions(
+          board,
+          "sourceId" in source ? source.sourceId : source.noteId,
+          source.versionId,
+        )
+      : undefined;
+  const question = prompt.trim();
+  const input: ReviewInput | undefined =
+    board && composer && question
+      ? {
+          messages: providerMessages(
+            buildContext(
+              board,
+              question,
+              source,
+              profileInstructions(
+                composer.responseProfile,
+                composer.customInstructions,
+              ),
+              composer.files,
+            ),
+            settings.provider,
+            composer.webSearch,
+          ),
+          settings: {
+            ...settings,
+            model: composer.model,
+            reasoningEffort: composer.reasoningEffort,
+            webSearch: composer.webSearch,
+          },
+          task: {
+            action: !source
+              ? "root"
+              : "sourceId" in source
+                ? "highlight"
+                : "follow-up",
+            prompt: question,
+            sources: path ? Object.entries(path) : undefined,
+          },
+        }
+      : undefined;
+  const review = useReviewDecision(effort, input);
   async function submitPrompt(event: FormEvent) {
     event.preventDefault();
     if (
       !board ||
       !composer ||
-      !prompt.trim() ||
+      !input ||
       busy ||
       composerDiscovering ||
-      composerReading
+      composerReading ||
+      review.blocked
     )
       return;
     const snapshot = board;
-    const h = composer.highlight;
-    const question = prompt.trim();
-    const requestSettings = {
-      ...settings,
-      model: composer.model,
-      reasoningEffort: composer.reasoningEffort,
-      webSearch: composer.webSearch,
-    };
+    if (!source && board.notes.length) {
+      setError("Choose a Note to follow up on.");
+      return;
+    }
     try {
-      const context = providerMessages(
-        buildContext(
-          snapshot,
-          question,
-          h,
-          profileInstructions(
-            composer.responseProfile,
-            composer.customInstructions,
-          ),
-          composer.files,
-        ),
-        settings.provider,
-        composer.webSearch,
-      );
-      const result = await generate(context, "explore", requestSettings);
+      const decision = review.decision;
+      review.reset();
+      setSubmitting(true);
+      const result = await generate(input, "explore", decision);
       const n = completedNote(
         snapshot,
         question,
-        h,
+        source,
         composer.files,
         settings.provider,
         result,
-        context,
+        input.messages,
+        result.effortReview,
       );
-      changeBoard((b) => appendNote(b, n, h));
-      setComposer(null);
+      changeBoard((b) => appendNote(b, n, source));
+      if (!inlineActive) setModalComposer(null);
       setPrompt("");
       onCreated(n);
     } catch (e) {
       setError(errorText(e));
+    } finally {
+      setSubmitting(false);
     }
   }
   function branch(h: Highlight) {
-    setPrompt(`What is ${highlightLabel(h)}?`);
+    setModalPrompt(`What is ${highlightLabel(h)}?`);
     openComposer(h);
     setError("");
   }
 
   return {
     composer,
+    modalComposer,
+    setModalComposer,
+    inlineActive,
+    submitting,
+    resetComposer,
+    source,
+    review,
+    effort,
     setComposer,
     prompt,
     setPrompt,

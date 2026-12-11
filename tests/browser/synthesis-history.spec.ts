@@ -41,7 +41,7 @@ test("exporting a dirty synthesis includes one revision and retains history afte
   await expect(page.getByLabel("Document version")).toContainText(
     "History · 2 versions",
   );
-  await page.getByRole("button", { name: "Explore", exact: true }).click();
+  await page.getByRole("button", { name: "Board", exact: true }).click();
   await expect(page.getByText("Saved locally", { exact: true })).toBeVisible();
   await page.reload();
   await page

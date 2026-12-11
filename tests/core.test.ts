@@ -164,6 +164,7 @@ describe("Inquiry domain", () => {
     const cyclic = structuredClone(b);
     cyclic.edges.push({
       ...cyclic.edges[0],
+      kind: "highlight",
       id: uid(),
       source: cyclic.notes[1].id,
       target: cyclic.notes[0].id,

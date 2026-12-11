@@ -19,6 +19,13 @@ import {
 import { errorText } from "../workspace/browser-actions";
 
 import type { Generate } from "../generation/useGeneration";
+import {
+  useReviewDecision,
+  type EffortReview,
+  type ReviewInput,
+} from "../effort-review/useEffortReview";
+import type { EffortReviewRecord } from "../../core/effort-review/records";
+import { useChatGPTModels } from "../../model-discovery";
 
 export function useSynthesis({
   board,
@@ -27,6 +34,7 @@ export function useSynthesis({
   selected,
   readerId,
   generate,
+  effort,
   changeBoard,
   setMode,
   setError,
@@ -37,11 +45,14 @@ export function useSynthesis({
   selected: string[];
   readerId: string | undefined;
   generate: Generate;
+  effort: EffortReview;
   changeBoard: (fn: (board: Board) => Board) => void;
   setMode: (mode: "explore" | "synthesis") => void;
   setError: (error: string) => void;
 }) {
   const [synthOpen, setSynthOpen] = useState(false);
+  const [model, setModel] = useState(settings.model);
+  const [effortLevel, setEffortLevel] = useState(settings.reasoningEffort);
   const [scope, setScope] = useState<"board" | "branch" | "selected">("board"),
     [format, setFormat] = useState<Artefact["format"]>("explanation"),
     [structure, setStructure] = useState("Study notes");
@@ -50,18 +61,69 @@ export function useSynthesis({
     [editing, setEditing] = useState(false),
     [documentDirty, setDocumentDirty] = useState(false);
   const artefact = board?.artefacts.find((a) => a.id === activeArtefact);
+  const catalogue = useChatGPTModels(
+    settings,
+    synthOpen && format !== "journey",
+  );
+  function selectedMaterial(source: Board) {
+    return selectMaterial(
+      source,
+      scope,
+      selected.length ? selected : readerId ? [readerId] : [],
+    );
+  }
+  function prepare(source: Board, ids: string[]): ReviewInput {
+    return {
+      messages: providerMessages(
+        synthesisContext(
+          source,
+          ids,
+          format,
+          structure,
+          settings.customInstructions,
+        ),
+        settings.provider,
+      ),
+      settings: {
+        ...settings,
+        model,
+        reasoningEffort: effortLevel,
+        webSearch: false,
+      },
+      task: {
+        action: "synthesis",
+        prompt: format === "explanation" ? "Integrated explanation" : structure,
+        sources: ids.map((id) => [
+          id,
+          response(source.notes.find((n) => n.id === id)!).id,
+        ]),
+      },
+    };
+  }
+  let input: ReviewInput | undefined;
+  if (effort.mode !== "off" && synthOpen && board && format !== "journey") {
+    try {
+      input = prepare(board, selectedMaterial(board));
+    } catch {
+      // Submission reports missing source Notes in the dialogue.
+    }
+  }
+  const review = useReviewDecision(effort, input);
   async function consolidate(event: FormEvent) {
     event.preventDefault();
-    if (!board || busy) return;
+    if (
+      !board ||
+      busy ||
+      review.blocked ||
+      (format !== "journey" && catalogue.loading)
+    )
+      return;
     try {
-      const ids = selectMaterial(
-        board,
-        scope,
-        selected.length ? selected : readerId ? [readerId] : [],
-      );
+      const ids = selectedMaterial(board);
       let text: string,
         model: string,
         reasoningEffort: ReasoningEffort | undefined,
+        effortReview: EffortReviewRecord | undefined,
         provider: "demo" | "ollama" | "chatgpt" | "human",
         context: ReturnType<typeof buildContext> = [];
       if (format === "journey") {
@@ -69,23 +131,15 @@ export function useSynthesis({
         model = "verbatim";
         provider = "human";
       } else {
-        context = providerMessages(
-          synthesisContext(
-            board,
-            ids,
-            format,
-            structure,
-            settings.customInstructions,
-          ),
-          settings.provider,
-        );
-        const result = await generate(context, "synthesis", {
-          ...settings,
-          webSearch: false,
-        });
+        const request = prepare(board, ids);
+        context = request.messages;
+        const decision = review.decision;
+        review.reset();
+        const result = await generate(request, "synthesis", decision);
         text = result.text;
         model = result.model;
         reasoningEffort = result.reasoningEffort;
+        effortReview = result.effortReview;
         provider = settings.provider;
       }
       preserveDraft();
@@ -114,6 +168,7 @@ export function useSynthesis({
             provider,
             model,
             reasoningEffort,
+            effortReview,
             context,
           },
         ],
@@ -158,9 +213,22 @@ export function useSynthesis({
   }
   function openConsolidation() {
     setScope(selected.length ? "selected" : "board");
+    setModel(settings.model);
+    setEffortLevel(settings.reasoningEffort);
+    review.reset();
     setSynthOpen(true);
   }
   return {
+    effort,
+    review,
+    model,
+    effortLevel,
+    setEffortLevel,
+    catalogue,
+    changeModel: (next: string) => {
+      setModel(next);
+      setEffortLevel(undefined);
+    },
     synthOpen,
     setSynthOpen,
     openConsolidation,

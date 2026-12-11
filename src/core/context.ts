@@ -12,6 +12,18 @@ import {
 } from "./instructions";
 import { type Attachment, combineFiles } from "./research";
 import { placeChild } from "./layout";
+import {
+  ancestry as indexedAncestry,
+  pathIndex,
+  resolveVersionPath,
+  type VersionReference,
+} from "./version-path";
+export type ConversationSource = Highlight | VersionReference;
+export function sourceReference(source: ConversationSource): VersionReference {
+  return "sourceId" in source
+    ? { noteId: source.sourceId, versionId: source.versionId }
+    : source;
+}
 export const versionFiles = (version: ResponseVersion): Attachment[] =>
   "files" in version ? (version.files ?? []) : [];
 export const versionResearch = (version: ResponseVersion) =>
@@ -26,26 +38,16 @@ export const explorationInstruction: Message = {
     'You are Noteboard, a human-directed inquiry assistant. Answer the actual question naturally in Markdown. Start with the useful answer and keep detail proportionate. Explain broader context or connections only when they help; a "Where this fits" section is optional. Do not require a concluding Takeaway section. Use only the supplied ancestral conversation and selected passage to describe the inquiry; do not imply you have seen unrelated Notes. Do not create investigative branches or rearrange the Board.',
 };
 export function ancestry(board: Board, id: string): Note[] {
-  const path: Note[] = [];
-  const seen = new Set<string>();
-  let current: string | undefined = id;
-  while (current) {
-    if (seen.has(current)) throw new Error("Cycle in ancestry");
-    seen.add(current);
-    const note = board.notes.find((n) => n.id === current);
-    if (!note) throw new Error("Missing ancestral Note");
-    path.unshift(note);
-    current = board.edges.find((e) => e.target === current)?.source;
-  }
-  return path;
+  return indexedAncestry(pathIndex(board), id);
 }
 export function buildContext(
   board: Board,
   prompt: string,
-  highlight?: Highlight,
+  source?: ConversationSource,
   customInstructions = defaultCustomInstructions,
   files: Attachment[] = [],
 ): Message[] {
+  const highlight = source && "sourceId" in source ? source : undefined;
   const messages: Message[] = [
     {
       ...explorationInstruction,
@@ -55,11 +57,12 @@ export function buildContext(
       ),
     },
   ];
-  if (highlight)
+  if (source) {
+    const { noteId, versionId } = sourceReference(source);
     for (const { note: n, version: v } of versionPath(
       board,
-      highlight.sourceId,
-      highlight.versionId,
+      noteId,
+      versionId,
     )) {
       messages.push(
         {
@@ -70,6 +73,7 @@ export function buildContext(
         { role: "assistant", content: responseContextText(v) },
       );
     }
+  }
   messages.push({
     role: "user",
     ...(files.length ? { files } : {}),
@@ -86,30 +90,7 @@ export function versionPath(
   noteId: string,
   versionId: string,
 ): { note: Note; version: ResponseVersion }[] {
-  const path = ancestry(board, noteId);
-  const hints = new Map([[noteId, versionId]]);
-  const result: { note: Note; version: ResponseVersion }[] = [];
-  for (let i = path.length - 1; i >= 0; i--) {
-    const note = path[i];
-    const version = note.versions.find((v) => v.id === hints.get(note.id));
-    if (!version) throw new Error("Source response version is unavailable");
-    result.unshift({ note, version });
-    if ("ancestryVersions" in version && version.ancestryVersions)
-      for (const [id, versionId] of Object.entries(version.ancestryVersions))
-        if (!hints.has(id)) hints.set(id, versionId);
-    if (i) {
-      const parent = path[i - 1];
-      const edge = board.edges.find((e) => e.target === note.id)!;
-      if (!hints.has(parent.id))
-        hints.set(
-          parent.id,
-          edge.kind === "highlight"
-            ? edge.highlight.versionId
-            : parent.versions[0].id,
-        );
-    }
-  }
-  return result;
+  return resolveVersionPath(pathIndex(board), noteId, versionId);
 }
 export const pathVersions = (board: Board, noteId: string, versionId: string) =>
   Object.fromEntries(
@@ -129,7 +110,10 @@ export function revisionContext(
 ): { messages: Message[]; ancestryVersions: Record<string, string> } {
   const path = versionPath(board, noteId, versionId).slice(0, -1);
   const incoming = board.edges.find((e) => e.target === noteId);
-  const highlight = incoming?.highlight;
+  const highlight =
+    incoming && incoming.kind !== "native-continuation"
+      ? incoming.highlight
+      : undefined;
   const applicableHighlight =
     highlight && path.at(-1)?.version.id === highlight.versionId
       ? highlight

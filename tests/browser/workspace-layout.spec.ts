@@ -87,7 +87,7 @@ test("More menu supports keyboard navigation, dismissal and dialog focus restora
   const menu = page.getByRole("menu", { name: "Workspace actions" });
   await more.focus();
   await more.press("ArrowDown");
-  await expect(menu.getByRole("menuitem")).toHaveCount(5);
+  await expect(menu.getByRole("menuitem")).toHaveCount(6);
   const appearance = menu.getByRole("menuitem", {
     name: "Appearance settings",
   });

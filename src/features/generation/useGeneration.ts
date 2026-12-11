@@ -1,12 +1,21 @@
 import { useRef, useState } from "react";
 import { bridge } from "../../bridge";
-import { assertBudget, buildContext } from "../../core/context";
-import { uid, type Settings } from "../../core/model";
+import { assertBudget } from "../../core/context";
+import { uid } from "../../core/model";
 import { validateRequestFeatures } from "../../core/providers";
 import {
   GenerationProgressSchema,
   type GenerationActivity,
 } from "../../core/generation-progress";
+import {
+  recordReview,
+  reviewBlocked,
+  reviewChoice,
+  type EffortReview,
+  type ReviewDecision,
+  type ReviewInput,
+} from "../effort-review/useEffortReview";
+import type { EffortReviewRecord } from "../../core/effort-review/records";
 
 export interface GenerationPreview {
   activity: GenerationActivity | "sending";
@@ -16,29 +25,41 @@ export interface GenerationPreview {
 }
 
 export type Generate = (
-  messages: ReturnType<typeof buildContext>,
+  input: ReviewInput,
   purpose: "explore" | "synthesis",
-  requestSettings?: Settings,
-) => Promise<Awaited<ReturnType<typeof bridge.generate>>>;
+  decision?: ReviewDecision,
+) => Promise<
+  Awaited<ReturnType<typeof bridge.generate>> & {
+    effortReview: EffortReviewRecord;
+  }
+>;
 
 export function useGeneration(
-  settings: Settings,
+  effort: EffortReview,
   setError: (error: string) => void,
 ) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<GenerationPreview>();
   const generation = useRef<string | undefined>(undefined),
     cancelled = useRef(false);
-  async function generate(
-    messages: ReturnType<typeof buildContext>,
-    purpose: "explore" | "synthesis",
-    requestSettings = settings,
-  ) {
-    requestSettings = {
-      ...requestSettings,
-      webSearch:
-        requestSettings.provider === "chatgpt" &&
-        requestSettings.webSearch === true,
+  const generate: Generate = async (input, purpose, decision) => {
+    if (generation.current) throw new Error("A request is already running.");
+    if (effort.saving)
+      throw new Error("Wait for the effort policy to finish saving.");
+    const preview = effort.inspect(input);
+    const choice = reviewChoice(preview, decision);
+    if (reviewBlocked(preview, choice))
+      throw new Error("Resolve EffortReview before sending this request.");
+    const { messages, settings } = input;
+    const requestSettings = {
+      ...settings,
+      reasoningEffort:
+        settings.provider === "chatgpt"
+          ? choice === "apply"
+            ? preview.assessment.recommended
+            : settings.reasoningEffort
+          : undefined,
+      webSearch: settings.provider === "chatgpt" && settings.webSearch === true,
     };
     validateRequestFeatures({
       id: "preflight",
@@ -47,6 +68,12 @@ export function useGeneration(
       purpose,
     });
     assertBudget(messages, requestSettings.contextLimit);
+    const effortReview = recordReview(
+      input,
+      preview,
+      choice ?? (preview.mode === "off" ? "off" : "proceeded"),
+      requestSettings.reasoningEffort,
+    );
     const id = uid();
     generation.current = id;
     cancelled.current = false;
@@ -97,7 +124,11 @@ export function useGeneration(
         throw new Error(
           "Generation cancelled. No Note or document was created.",
         );
-      return result;
+      return {
+        ...result,
+        reasoningEffort: requestSettings.reasoningEffort,
+        effortReview,
+      };
     } finally {
       unsubscribeDelta();
       unsubscribeProgress?.();
@@ -105,7 +136,7 @@ export function useGeneration(
       setBusy(false);
       setProgress(undefined);
     }
-  }
+  };
 
   function cancelGeneration() {
     cancelled.current = true;

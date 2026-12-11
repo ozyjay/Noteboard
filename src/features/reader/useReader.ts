@@ -8,6 +8,7 @@ import {
   type Highlight,
   type Note,
 } from "../../core/model";
+import { edgeSourceVersion } from "../../core/version-path";
 import { type RevisionMode } from "./NoteRevision";
 
 export function useReader(
@@ -56,11 +57,17 @@ export function useReader(
     const e = board!.edges.find((edge) => edge.id === id)!;
     read(
       e.source,
-      e.highlight?.versionId ??
-        board!.notes.find((n) => n.id === e.source)!.versions[0].id,
+      edgeSourceVersion(
+        e,
+        board!.notes.find((n) => n.id === e.source)!,
+      ),
     );
     // Each click must restore the selection, even when this source is already open.
-    setAnchor(e.highlight ? { ...e.highlight } : undefined);
+    setAnchor(
+      e.kind !== "native-continuation" && e.highlight
+        ? { ...e.highlight }
+        : undefined,
+    );
     setHighlight(undefined);
   }
   const incoming = board?.edges.find((e) => e.target === readerId);
@@ -68,7 +75,10 @@ export function useReader(
     if (!board || !note || !version || !incoming) return;
     const parent = versionPath(board, note.id, version.id).at(-2)!;
     read(parent.note.id, parent.version.id);
-    if (incoming.highlight?.versionId === parent.version.id)
+    if (
+      incoming.kind !== "native-continuation" &&
+      incoming.highlight?.versionId === parent.version.id
+    )
       setAnchor(incoming.highlight);
   }
   function resetReader() {

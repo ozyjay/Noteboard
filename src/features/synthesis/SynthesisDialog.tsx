@@ -1,8 +1,20 @@
 import { LoaderCircle, Sparkles, X } from "lucide-react";
 import { type Dispatch, type FormEvent, type SetStateAction } from "react";
 import { type Artefact, type Board, type Settings } from "../../core/model";
+import type { useSynthesis } from "./useSynthesis";
+import { EffortReviewControls } from "../effort-review/EffortReviewControls";
+import { ThinkingEffort } from "../../components/ThinkingEffort";
 
-interface Props {
+interface Props extends Pick<
+  ReturnType<typeof useSynthesis>,
+  | "effort"
+  | "review"
+  | "model"
+  | "effortLevel"
+  | "setEffortLevel"
+  | "catalogue"
+  | "changeModel"
+> {
   busy: boolean;
   setSynthOpen: Dispatch<SetStateAction<boolean>>;
   consolidate: (event: FormEvent) => Promise<void>;
@@ -35,6 +47,13 @@ export function SynthesisDialog({
   settings,
   error,
   onCancel,
+  effort,
+  review,
+  model,
+  effortLevel,
+  setEffortLevel,
+  catalogue,
+  changeModel,
 }: Props) {
   return (
     <div className="modal-backdrop">
@@ -114,6 +133,66 @@ export function SynthesisDialog({
             Earlier artefacts are kept when you consolidate again. New synthesis
             uses the latest version of each selected Note.
           </p>
+          {format !== "journey" && settings.provider === "chatgpt" && (
+            <>
+              <div className="revision-model">
+                <label>
+                  Model
+                  <select
+                    aria-label="Synthesis model"
+                    disabled={busy || catalogue.loading}
+                    value={model}
+                    onChange={(event) => changeModel(event.target.value)}
+                  >
+                    {!catalogue.choices.some(
+                      (choice) =>
+                        (typeof choice === "string" ? choice : choice.id) ===
+                        model,
+                    ) && (
+                      <option value={model}>
+                        {model || "Provider default"}
+                      </option>
+                    )}
+                    {catalogue.choices.map((choice) =>
+                      typeof choice === "string" ? (
+                        <option key={choice} value={choice}>
+                          {choice}
+                        </option>
+                      ) : (
+                        <option key={choice.id} value={choice.id}>
+                          {choice.name}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy || catalogue.loading}
+                  onClick={() => void catalogue.refresh()}
+                >
+                  Refresh models
+                </button>
+              </div>
+              <ThinkingEffort
+                choices={catalogue.choices}
+                model={model}
+                value={effortLevel}
+                onChange={setEffortLevel}
+                disabled={busy || catalogue.loading}
+                ariaLabel="Synthesis thinking effort"
+              />
+              {catalogue.error && (
+                <p className="form-error" role="alert">
+                  {catalogue.error}
+                </p>
+              )}
+            </>
+          )}
+          {format !== "journey" && (
+            <EffortReviewControls {...{ review, effort }} />
+          )}
           {error && <p className="form-error">{error}</p>}
           {busy && (
             <div className="generation-progress" role="status">
@@ -127,7 +206,13 @@ export function SynthesisDialog({
                 Cancel generation
               </button>
             )}
-            <button className="primary" disabled={busy}>
+            <button
+              className="primary"
+              disabled={
+                busy ||
+                (format !== "journey" && (review.blocked || catalogue.loading))
+              }
+            >
               {busy ? (
                 <LoaderCircle size={16} className="spin" />
               ) : (

@@ -3,12 +3,16 @@ import { appendRevision } from "../../core/revisions";
 import type { Generate } from "../generation/useGeneration";
 import { NoteRevision } from "./NoteRevision";
 import type { useReader } from "./useReader";
+import type { EffortReview } from "../effort-review/useEffortReview";
+import type { VersionReference } from "../../core/version-path";
 
 export function RevisionDialog({
   board,
   settings,
   busy,
   generate,
+  effort,
+  onSaved,
   onCancel,
   reader,
   changeBoard,
@@ -18,6 +22,8 @@ export function RevisionDialog({
   settings: Settings;
   busy: boolean;
   generate: Generate;
+  effort: EffortReview;
+  onSaved: (turn: VersionReference) => void;
   onCancel: () => void;
   reader: ReturnType<typeof useReader>;
   changeBoard: (fn: (board: Board) => Board) => void;
@@ -34,9 +40,8 @@ export function RevisionDialog({
       mode={target.mode}
       settings={settings}
       busy={busy}
-      onGenerate={(messages, requestSettings) =>
-        generate(messages, "explore", requestSettings)
-      }
+      generate={generate}
+      effort={effort}
       onSave={(version) => {
         // Validate before closing the draft; errors leave it available for retry.
         appendRevision(board, target.noteId, version);
@@ -48,6 +53,7 @@ export function RevisionDialog({
         reader.setHighlight(undefined);
         setError("");
         reader.setRevisionTarget(undefined);
+        onSaved({ noteId: target.noteId, versionId: version.id });
       }}
       onClose={() => reader.setRevisionTarget(undefined)}
       onCancel={onCancel}

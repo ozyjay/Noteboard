@@ -3,6 +3,7 @@ import { type Dispatch, type SetStateAction } from "react";
 import { Markdown } from "../../components/Markdown";
 import { versionPrompt, type Artefact, type Board } from "../../core/model";
 import { download } from "../workspace/browser-actions";
+import { EffortHistory } from "../effort-review/EffortHistory";
 
 interface Props {
   artefact: Artefact | undefined;
@@ -139,6 +140,22 @@ export function SynthesisWorkspace({
               </button>
             ))}
           </div>
+          {artefact.versions.some((version) => version.effortReview) && (
+            <details className="document-effort-history">
+              <summary>Document effort history</summary>
+              {artefact.versions.map(
+                (version, index) =>
+                  version.effortReview && (
+                    <div key={version.id}>
+                      <p>
+                        v{index + 1} · {version.model}
+                      </p>
+                      <EffortHistory review={version.effortReview} />
+                    </div>
+                  ),
+              )}
+            </details>
+          )}
         </>
       ) : (
         <div className="synthesis-empty">

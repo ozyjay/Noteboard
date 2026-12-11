@@ -9,6 +9,7 @@ import {
 import { type Settings } from "../../core/model";
 import { type ModelChoice } from "../../core/providers";
 import { ChatGPTSettings } from "./ChatGPTSettings";
+import { ReviewModePicker } from "../effort-review/EffortReviewControls";
 
 interface Props {
   accountBusy: boolean;
@@ -237,6 +238,13 @@ export function ProviderSettings({
               </p>
             </>
           )}
+          <ReviewModePicker
+            label="Workspace effort policy"
+            value={settingsDraft.effortReviewMode ?? "off"}
+            onChange={(effortReviewMode) =>
+              setSettingsDraft((current) => ({ ...current, effortReviewMode }))
+            }
+          />
           <label>
             Custom instructions
             <textarea

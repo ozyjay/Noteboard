@@ -7,10 +7,12 @@ type Catalogue = {
   choices: ModelChoice[];
   loading: boolean;
   error?: string;
+  revision: number;
 };
 const catalogues = new Map<string, Catalogue>();
 const listeners = new Set<() => void>();
-const empty: Catalogue = { choices: [], loading: false };
+const empty: Catalogue = { choices: [], loading: false, revision: 0 };
+let revision = 0;
 const notify = () => listeners.forEach((listener) => listener());
 
 export function invalidateChatGPTModels(accountId: string) {
@@ -26,6 +28,7 @@ async function load(settings: Settings, refresh = false) {
   const pending: Catalogue = {
     choices: previous?.choices || [],
     loading: true,
+    revision: ++revision,
   };
   catalogues.set(id, pending);
   notify();
@@ -38,12 +41,13 @@ async function load(settings: Settings, refresh = false) {
         ? await bridge.models(settings, refresh)
         : [];
     if (catalogues.get(id) === pending)
-      catalogues.set(id, { choices, loading: false });
+      catalogues.set(id, { choices, loading: false, revision: ++revision });
   } catch (error) {
     if (catalogues.get(id) === pending)
       catalogues.set(id, {
         choices: pending.choices,
         loading: false,
+        revision: ++revision,
         error: error instanceof Error ? error.message : String(error),
       });
   }

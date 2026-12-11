@@ -2,7 +2,7 @@ import { Compass } from "lucide-react";
 import { useState } from "react";
 import { bridge } from "./bridge";
 import { errorText } from "./features/workspace/browser-actions";
-import { newBoard } from "./core/model";
+import { newBoard, response } from "./core/model";
 import { BoardDialogs } from "./features/boards/BoardDialogs";
 import { BoardImports } from "./features/boards/BoardImports";
 import { useBoardActions } from "./features/boards/useBoardActions";
@@ -13,7 +13,12 @@ import { useBoardCanvas } from "./features/canvas/useBoardCanvas";
 import { useCanvasLayout } from "./features/canvas/useCanvasLayout";
 import { NoteComposer } from "./features/composer/NoteComposer";
 import { useNoteComposer } from "./features/composer/useNoteComposer";
+import { ConversationWorkspace } from "./features/conversation/ConversationWorkspace";
+import { useConversation } from "./features/conversation/useConversation";
 import { useDialogFocus } from "./features/dialogues/useDialogFocus";
+import { RetrospectiveEffort } from "./features/effort-review/EffortHistory";
+import { ReviewPolicyDialog } from "./features/effort-review/ReviewPolicyDialog";
+import { useEffortReview } from "./features/effort-review/useEffortReview";
 import { useGeneration } from "./features/generation/useGeneration";
 import { ArchivedSource } from "./features/reader/ArchivedSource";
 import { ReaderPanel } from "./features/reader/ReaderPanel";
@@ -29,8 +34,13 @@ import { SynthesisDialog } from "./features/synthesis/SynthesisDialog";
 import { SynthesisWorkspace } from "./features/synthesis/SynthesisWorkspace";
 import { useSynthesis } from "./features/synthesis/useSynthesis";
 import { WorkspaceHeader } from "./features/workspace/WorkspaceHeader";
-import { WorkspaceNavigation } from "./features/workspace/WorkspaceNavigation";
+import {
+  WorkspaceNavigation,
+  type WorkspaceMode,
+} from "./features/workspace/WorkspaceNavigation";
 import { WorkspaceSidebar } from "./features/workspace/WorkspaceSidebar";
+import { useWorkspaceView } from "./features/workspace/useWorkspaceView";
+
 export default function App() {
   const [error, setError] = useState("");
   const store = useBoardStore(setError);
@@ -40,12 +50,28 @@ export default function App() {
     setError,
   );
   const [sidebarVisible, setSidebarVisible] = useState(true);
-  const [mode, setMode] = useState<"explore" | "synthesis">("explore");
+  const [mode, setMode] = useState<WorkspaceMode>("explore");
+  const [policyOpen, setPolicyOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const board = store.boards.find((b) => b.id === store.boardId);
+  const conversation = useConversation(board);
   const reader = useReader(board, setMode);
-  const { busy, progress, generate, cancelGeneration } = useGeneration(
+  const {
+    read,
+    locate,
+    changeMode,
+    follow,
+    reset: resetView,
+  } = useWorkspaceView({ board, conversation, reader, mode, setMode });
+  const effort = useEffortReview(
     store.settings,
+    board,
+    store.ready,
+    store.effortPolicySaving,
+    (next) => void store.saveBoardEffortMode(next),
+  );
+  const { busy, progress, generate, cancelGeneration } = useGeneration(
+    effort,
     setError,
   );
   const providerSettings = useProviderSettings({
@@ -57,18 +83,30 @@ export default function App() {
     settings: store.settings,
     ready: store.ready,
     busy,
+    inline: mode === "conversation",
+    replyTarget: conversation.endpoint,
+    effort,
     generate,
     changeBoard: store.changeBoard,
     setError,
-    onCreated: reader.openCreatedNote,
+    onCreated: (note) => {
+      if (mode === "conversation")
+        conversation.openPath({
+          noteId: note.id,
+          versionId: response(note).id,
+        });
+      else reader.openCreatedNote(note);
+    },
   });
   const synthesis = useSynthesis({
     board,
     settings: store.settings,
     busy,
     selected,
-    readerId: reader.readerId,
+    readerId:
+      mode === "conversation" ? conversation.endpoint?.noteId : reader.readerId,
     generate,
+    effort,
     changeBoard: store.changeBoard,
     setMode,
     setError,
@@ -95,10 +133,13 @@ export default function App() {
     resetPanels,
     setError,
   });
-  useReaderHighlight({ ...reader, composerOpen: !!composerState.composer });
+  useReaderHighlight({
+    ...reader,
+    composerOpen: !!composerState.modalComposer,
+  });
   useDialogFocus(
     [
-      !!composerState.composer,
+      !!composerState.modalComposer,
       providerSettings.providerOpen,
       synthesis.synthOpen,
       appearanceSettings.appearanceOpen,
@@ -107,6 +148,7 @@ export default function App() {
       !!reader.sourcePreview,
       !!reader.revisionTarget,
       boardActions.renameDraft !== undefined,
+      policyOpen,
     ],
     [
       busy,
@@ -116,7 +158,7 @@ export default function App() {
       boardActions.deleting,
     ],
     () => {
-      composerState.setComposer(null);
+      composerState.setModalComposer(null);
       providerSettings.setProviderOpen(false);
       synthesis.setSynthOpen(false);
       appearanceSettings.setAppearanceOpen(false);
@@ -125,6 +167,7 @@ export default function App() {
       reader.setSourcePreview(undefined);
       reader.setRevisionTarget(undefined);
       boardActions.setRenameDraft(undefined);
+      setPolicyOpen(false);
     },
   );
   const layout = useCanvasLayout({
@@ -137,7 +180,8 @@ export default function App() {
       reader.readerFocused ||
       !!reader.sourcePreview ||
       boardActions.renameDraft !== undefined ||
-      !!composerState.composer ||
+      !!composerState.modalComposer ||
+      policyOpen ||
       appearanceSettings.appearanceOpen ||
       providerSettings.providerOpen ||
       synthesis.synthOpen ||
@@ -154,7 +198,7 @@ export default function App() {
     readerId: reader.readerId,
     selected,
     appearance: appearanceSettings.appearance,
-    read: reader.read,
+    read,
     choose,
     changeBoard: store.changeBoard,
     openEdgeSource: reader.openEdgeSource,
@@ -164,7 +208,7 @@ export default function App() {
     mode,
     artefact: synthesis.artefact,
     activeArtefact: synthesis.activeArtefact,
-    read: reader.read,
+    read,
     setSourcePreview: reader.setSourcePreview,
     setError,
   });
@@ -175,6 +219,8 @@ export default function App() {
   }
   function resetPanels() {
     reader.resetReader();
+    composerState.resetComposer();
+    resetView();
     setSelected([]);
     setMode("explore");
     synthesis.resetDocument();
@@ -186,8 +232,8 @@ export default function App() {
     store.setBoards((bs) => [b, ...bs]);
     store.setBoardId(b.id);
     resetPanels();
-    composerState.setPrompt("");
-    composerState.openComposer(undefined, true);
+    if (mode === "conversation") setMode("conversation");
+    else composerState.openComposer(undefined, true);
   }
   if (!store.ready)
     return (
@@ -244,20 +290,25 @@ export default function App() {
           onImportConversation={files.openConversationImport}
           onExportBoard={files.exportCurrentBoard}
           onDeleteBoard={() => boardActions.requestDelete()}
+          onEffortPolicy={() => setPolicyOpen(true)}
         />
         <WorkspaceNavigation
           board={board}
           mode={mode}
+          busy={busy}
           selectedCount={selected.length}
           error={error}
           onDismissError={() => setError("")}
           onMode={(next) => {
-            if (next === "explore") synthesis.preserveDraft();
-            setMode(next);
+            if (next !== "synthesis") synthesis.preserveDraft();
+            changeMode(next);
           }}
         />
-        {mode === "explore" ? (
-          <div className="exploration">
+        <div className="workspace-body">
+          <div
+            className={`exploration${mode === "explore" ? "" : " background-board"}`}
+            inert={mode !== "explore"}
+          >
             <BoardCanvas
               presentation={presentation}
               layout={layout}
@@ -265,7 +316,7 @@ export default function App() {
               nodes={nodes}
               edges={edges}
               trackDimensions={trackDimensions}
-              read={reader.read}
+              read={read}
               changeBoard={store.changeBoard}
               openEdgeSource={reader.openEdgeSource}
               appearance={appearanceSettings.appearance}
@@ -273,9 +324,10 @@ export default function App() {
               setPrompt={composerState.setPrompt}
               openComposer={composerState.openComposer}
             />
-            {reader.note && (
+            {mode === "explore" && reader.note && (
               <ReaderPanel
                 {...reader}
+                read={read}
                 board={board}
                 busy={busy}
                 onDeleteNote={() => boardActions.requestDelete(reader.note!.id)}
@@ -284,17 +336,68 @@ export default function App() {
                 goSource={goSource}
                 branch={composerState.branch}
                 note={reader.note!}
+                onFollowUp={follow}
+                retrospective={
+                  board &&
+                  reader.version && (
+                    <RetrospectiveEffort
+                      key={JSON.stringify([reader.note.id, reader.version.id])}
+                      board={board}
+                      note={reader.note}
+                      version={reader.version}
+                      settings={store.settings}
+                      effort={effort}
+                      busy={busy}
+                      changeBoard={store.changeBoard}
+                    />
+                  )
+                }
               />
             )}
           </div>
-        ) : (
-          <SynthesisWorkspace
-            {...synthesis}
-            goSource={goSource}
-            board={board}
-            setSynthOpen={synthesis.setSynthOpen}
-          />
-        )}
+          {mode === "conversation" && board && (
+            <ConversationWorkspace
+              {...{
+                board,
+                conversation,
+                busy,
+                selected,
+                choose,
+                locate,
+                goSource,
+                effort,
+              }}
+              branch={composerState.branch}
+              setRevisionTarget={reader.setRevisionTarget}
+              changeBoard={store.changeBoard}
+              settings={store.settings}
+              composer={
+                composerState.inlineActive && (
+                  <NoteComposer
+                    {...composerState}
+                    inline
+                    busy={busy}
+                    settings={store.settings}
+                    board={board}
+                    setError={setError}
+                    error={error}
+                    onCancel={cancelGeneration}
+                    progress={composerState.submitting ? progress : undefined}
+                    composer={composerState.composer!}
+                  />
+                )
+              }
+            />
+          )}
+          {mode === "synthesis" && (
+            <SynthesisWorkspace
+              {...synthesis}
+              goSource={goSource}
+              board={board}
+              setSynthOpen={synthesis.setSynthOpen}
+            />
+          )}
+        </div>
       </main>
       <BoardImports files={files} />
       <RevisionDialog
@@ -302,12 +405,16 @@ export default function App() {
         settings={store.settings}
         busy={busy}
         generate={generate}
+        effort={effort}
+        onSaved={(turn) => {
+          if (mode === "conversation") conversation.openPath(turn);
+        }}
         onCancel={cancelGeneration}
         reader={reader}
         changeBoard={store.changeBoard}
         setError={setError}
       />
-      {composerState.composer && (
+      {composerState.modalComposer && (
         <NoteComposer
           {...composerState}
           busy={busy}
@@ -317,7 +424,7 @@ export default function App() {
           error={error}
           onCancel={cancelGeneration}
           progress={progress}
-          composer={composerState.composer!}
+          composer={composerState.modalComposer}
         />
       )}
       {appearanceSettings.appearanceOpen && (
@@ -352,10 +459,21 @@ export default function App() {
           setSynthOpen={synthesis.setSynthOpen}
           board={board}
           selected={selected}
-          readerId={reader.readerId}
+          readerId={
+            mode === "conversation"
+              ? conversation.endpoint?.noteId
+              : reader.readerId
+          }
           settings={store.settings}
           error={error}
           onCancel={cancelGeneration}
+        />
+      )}
+      {policyOpen && board && (
+        <ReviewPolicyDialog
+          board={board}
+          effort={effort}
+          close={() => setPolicyOpen(false)}
         />
       )}
     </div>

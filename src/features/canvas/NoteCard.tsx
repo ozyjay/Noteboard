@@ -1,10 +1,4 @@
-import {
-  Handle,
-  Position,
-  useUpdateNodeInternals,
-  type Node,
-  type NodeProps,
-} from "@xyflow/react";
+import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { ArrowUpRight, GitBranch } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { NoteLayoutMenu, type LayoutAction } from "./NoteLayoutMenu";
@@ -26,6 +20,7 @@ export type CardNode = Node<
     onChoose: (id: string) => void;
     onLayout: (id: string, action: LayoutAction) => void;
     onMeasure: (id: string, size: Size) => void;
+    refreshConnections: (id: string) => void;
     layoutDisabled: boolean;
     moving: boolean;
     overview: boolean;
@@ -37,7 +32,6 @@ export function NoteCard({ data, selected }: NodeProps<CardNode>) {
   const style = data.noteStyle;
   const labelledTakeaway = style === "sticky" || style === "studio";
   const detailed = !data.overview;
-  const updateNodeInternals = useUpdateNodeInternals();
   useLayoutEffect(() => {
     const element = card.current!;
     let frame = 0;
@@ -93,8 +87,8 @@ export function NoteCard({ data, selected }: NodeProps<CardNode>) {
   useEffect(() => {
     // Refresh connector bounds after mounting or changing the card layout.
     // Edges must not depend solely on a ResizeObserver notification.
-    updateNodeInternals(data.note.id);
-  }, [data.note.id, data.children, style, detailed, updateNodeInternals]);
+    data.refreshConnections(data.note.id);
+  }, [data.note.id, data.children, style, detailed, data.refreshConnections]);
   const version = response(data.note);
   const origin =
     version.origin === "imported"

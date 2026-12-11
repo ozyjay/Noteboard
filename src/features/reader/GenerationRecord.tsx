@@ -1,5 +1,6 @@
 import { response } from "../../core/model";
 import type { ReaderPanelProps } from "./ReaderPanel";
+import { EffortHistory } from "../effort-review/EffortHistory";
 type Props = Pick<ReaderPanelProps, "version" | "readingNote" | "note">;
 export function GenerationRecord({ version, readingNote, note }: Props) {
   return (
@@ -45,6 +46,13 @@ export function GenerationRecord({ version, readingNote, note }: Props) {
             </span>
           )}
       </p>
+      {version?.origin === "generated" &&
+        (version.effortReview ? (
+          <EffortHistory review={version.effortReview} />
+        ) : (
+          <p>Requested effort: {version.reasoningEffort ?? "Unknown"}</p>
+        ))}
+      {version?.origin === "imported" && <p>Original effort: Unknown</p>}
       {(response(readingNote!).context ?? []).map((m, i) => (
         <div key={i}>
           <strong>{m.role}</strong>

@@ -2,6 +2,7 @@ import {
   useNodesInitialized,
   useReactFlow,
   useStore,
+  useUpdateNodeInternals,
   type NodeChange,
 } from "@xyflow/react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -53,6 +54,31 @@ export function useBoardCanvas({
   const { fitView, setViewport } = useReactFlow();
   const nodesInitialised = useNodesInitialized();
   const layoutBoard = useRef<string | undefined>(undefined);
+  const updateNodeInternals = useUpdateNodeInternals();
+  const pendingConnections = useRef(new Set<string>());
+  const connectionFrame = useRef<number | undefined>(undefined);
+  const refreshConnections = useCallback(
+    (id: string) => {
+      pendingConnections.current.add(id);
+      if (connectionFrame.current !== undefined) return;
+      // React Flow can measure all changed connectors in one store update.
+      connectionFrame.current = requestAnimationFrame(() => {
+        updateNodeInternals([...pendingConnections.current]);
+        pendingConnections.current.clear();
+        connectionFrame.current = undefined;
+      });
+    },
+    [updateNodeInternals],
+  );
+  useEffect(
+    () => () => {
+      if (connectionFrame.current !== undefined)
+        cancelAnimationFrame(connectionFrame.current);
+      connectionFrame.current = undefined;
+      pendingConnections.current.clear();
+    },
+    [],
+  );
   useEffect(() => {
     layoutBoard.current = undefined;
   }, [boardId]);
@@ -62,6 +88,9 @@ export function useBoardCanvas({
     if (board.viewport) void setViewport(board.viewport);
     else void fitView({ padding: 0.22 });
   }, [boardId, ready, nodesInitialised, fitView, setViewport]);
+  const children = new Map<string, number>();
+  for (const edge of board?.edges ?? [])
+    children.set(edge.source, (children.get(edge.source) ?? 0) + 1);
   const nodes: CardNode[] =
     board?.notes.map((n, index) => ({
       id: n.id,
@@ -81,7 +110,7 @@ export function useBoardCanvas({
         note: n,
         noteStyle: appearance.noteStyle,
         index,
-        children: board.edges.filter((e) => e.source === n.id).length,
+        children: children.get(n.id) ?? 0,
         chosen: selected.includes(n.id),
         onRead: (id) => {
           if (!layout.locked && !layout.disabled) read(id);
@@ -91,6 +120,7 @@ export function useBoardCanvas({
         },
         onLayout: layout.action,
         onMeasure: layout.onMeasure,
+        refreshConnections,
         layoutDisabled: layout.disabled || layout.locked,
         moving: layout.current?.ids.has(n.id) ?? false,
       },
@@ -125,13 +155,15 @@ export function useBoardCanvas({
     },
     [layout.move],
   );
+  const noteById = new Map(board?.notes.map((note) => [note.id, note]));
+  const sizes = { ...layout.sizes, ...nodeDimensions };
   const edges: HighlightFlowEdge[] =
     board?.edges.map((e) => {
-      const source = board.notes.find((n) => n.id === e.source)!;
-      const target = board.notes.find((n) => n.id === e.target)!;
+      const source = noteById.get(e.source)!;
+      const target = noteById.get(e.target)!;
       const sides = connectionSides(
-        bounds(source, { ...layout.sizes, ...nodeDimensions }, layout.preview),
-        bounds(target, { ...layout.sizes, ...nodeDimensions }, layout.preview),
+        bounds(source, sizes, layout.preview),
+        bounds(target, sizes, layout.preview),
       );
       return {
         id: e.id,

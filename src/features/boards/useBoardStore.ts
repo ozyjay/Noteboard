@@ -8,6 +8,7 @@ import {
   type Board,
   type Settings,
 } from "../../core/model";
+import type { ReviewMode } from "../../core/effort-review/records";
 import { errorText } from "../workspace/browser-actions";
 
 export function useBoardStore(setError: (error: string) => void) {
@@ -19,6 +20,27 @@ export function useBoardStore(setError: (error: string) => void) {
   const deletedBoards = useRef(new Set<string>()),
     saveQueue = useRef(Promise.resolve()),
     loadStarted = useRef(false);
+  const [effortPolicySaving, setEffortPolicySaving] = useState(false);
+  const savingEffortMode = useRef(false);
+  async function saveBoardEffortMode(mode: ReviewMode | undefined) {
+    if (!boardId || savingEffortMode.current) return;
+    const modes = mode
+      ? { ...settings.boardEffortReviewModes, [boardId]: mode }
+      : { ...settings.boardEffortReviewModes };
+    if (!mode) delete modes[boardId];
+    const next = { ...settings, boardEffortReviewModes: modes };
+    savingEffortMode.current = true;
+    setEffortPolicySaving(true);
+    try {
+      await bridge.saveSettings(next);
+      setSettings(next);
+    } catch (error) {
+      setError(`Could not save effort policy: ${errorText(error)}`);
+    } finally {
+      savingEffortMode.current = false;
+      setEffortPolicySaving(false);
+    }
+  }
   useEffect(() => {
     if (loadStarted.current) return;
     loadStarted.current = true;
@@ -94,5 +116,7 @@ export function useBoardStore(setError: (error: string) => void) {
     saveStatus,
     changeBoard,
     removeBoard,
+    saveBoardEffortMode,
+    effortPolicySaving,
   };
 }

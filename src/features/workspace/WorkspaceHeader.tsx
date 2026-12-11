@@ -35,6 +35,7 @@ interface Props {
   onResponseProfile: (profile: ResponseProfile) => void;
   profileDisabled?: boolean;
   onOpenLogs?: () => void;
+  onEffortPolicy: () => void;
 }
 export function WorkspaceHeader({
   sidebarVisible,
@@ -52,6 +53,7 @@ export function WorkspaceHeader({
   onResponseProfile,
   profileDisabled,
   onOpenLogs,
+  onEffortPolicy,
 }: Props) {
   return (
     <header className="topbar">
@@ -109,6 +111,14 @@ export function WorkspaceHeader({
             onClick={onAppearance}
           >
             <Palette size={16} /> Appearance settings
+          </button>
+          <button
+            role="menuitem"
+            tabIndex={-1}
+            disabled={busy || !board}
+            onClick={onEffortPolicy}
+          >
+            <Sparkles size={16} /> EffortReview policy
           </button>
           <button
             role="menuitem"

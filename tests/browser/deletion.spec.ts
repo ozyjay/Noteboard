@@ -10,7 +10,7 @@ test("deletion confirms subtrees, preserves synthesis sources and survives reope
   await page
     .getByRole("button", { name: "Create artefact", exact: true })
     .click();
-  await page.getByRole("button", { name: "Explore", exact: true }).click();
+  await page.getByRole("button", { name: "Board", exact: true }).click();
   await page.locator(".note-card").first().getByRole("button").first().click();
   await page.getByRole("button", { name: "Delete Note", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Delete Note", exact: true });

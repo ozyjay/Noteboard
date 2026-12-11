@@ -100,6 +100,12 @@ The spatial representation records the human's decisions about what deserves inv
 
 ---
 
+### 3.5 Conversation and EffortReview
+
+Conversation shows the selected ancestral path as a chronological dialogue. Each turn opens its exact response version on the Board. The outline, search and bookmarks help readers find earlier turns. **Follow up here** explicitly redirects the composer to an earlier turn and lets the user create a new child there.
+
+EffortReview is an optional local assessment of the pending task and the selected model's advertised effort levels. Advisory mode offers a recommendation. Review required asks for a decision when the selected level is assessed as insufficient and pauses sending when assessment is inconclusive. Completed requests preserve the selected, recommended and explicitly requested effort settings and the user's decision.
+
 ## 4. Note design and semantic zoom
 
 The sticky-note metaphor is central to the interface.

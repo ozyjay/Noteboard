@@ -22,6 +22,10 @@ export function deleteNote(board: Board, noteId: string): Board {
     updatedAt: now(),
     notes: board.notes.filter((n) => !ids.has(n.id)),
     edges: board.edges.filter((e) => !ids.has(e.source) && !ids.has(e.target)),
+    bookmarks: board.bookmarks?.filter((bookmark) => !ids.has(bookmark.noteId)),
+    retrospectiveReviews: board.retrospectiveReviews?.filter(
+      (entry) => !ids.has(entry.noteId),
+    ),
     artefacts: board.artefacts.map((a) => {
       const sources = board.notes.filter(
         (n) => ids.has(n.id) && a.noteIds.includes(n.id),

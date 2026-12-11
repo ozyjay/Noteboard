@@ -16,4 +16,4 @@ Use **Explore this passage** to create a normal branch from any imported Note. F
 
 ## Storage compatibility
 
-Boards now write/export JSON schema version 2. Version 1 Boards are validated and upgraded deterministically in memory, retaining identifiers, positions, anchors, contexts and artefacts. SQLite tables are unchanged. Board JSON imports accept files up to 50 MiB. Version 2 exports retain imported provenance and retrospective anchors; older Noteboard versions cannot read them. Reimporting creates a new Board with fresh internal identifiers. Provider settings and credentials are excluded from Board exports.
+Boards write and export JSON schema version 5. Validated versions 1–4 migrate deterministically in memory, retaining identifiers, positions, anchors, contexts and artefacts. SQLite tables are unchanged. Board JSON imports accept files up to 50 MiB and assign a new Board ID while retaining internal references. Version 5 exports retain imported provenance, retrospective anchors, native follow-ups, bookmarks and effort review history. Provider settings and credentials stay local.

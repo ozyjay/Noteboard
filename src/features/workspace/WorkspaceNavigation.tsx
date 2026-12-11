@@ -1,6 +1,7 @@
-import { BookOpen, GitBranch, X } from "lucide-react";
+import { BookOpen, GitBranch, MessagesSquare, X } from "lucide-react";
 import { desktop } from "../../bridge";
 import type { Board } from "../../core/model";
+export type WorkspaceMode = "explore" | "conversation" | "synthesis";
 
 export function WorkspaceNavigation({
   board,
@@ -9,10 +10,12 @@ export function WorkspaceNavigation({
   selectedCount,
   error,
   onDismissError,
+  busy,
 }: {
   board: Board | undefined;
-  mode: "explore" | "synthesis";
-  onMode: (mode: "explore" | "synthesis") => void;
+  mode: WorkspaceMode;
+  onMode: (mode: WorkspaceMode) => void;
+  busy: boolean;
   selectedCount: number;
   error: string;
   onDismissError: () => void;
@@ -23,12 +26,24 @@ export function WorkspaceNavigation({
         <div className="mode-tabs">
           <button
             className={mode === "explore" ? "active" : ""}
+            aria-pressed={mode === "explore"}
+            disabled={busy}
             onClick={() => onMode("explore")}
           >
-            <GitBranch size={15} /> Explore
+            <GitBranch size={15} /> Board
+          </button>
+          <button
+            className={mode === "conversation" ? "active" : ""}
+            aria-pressed={mode === "conversation"}
+            disabled={busy}
+            onClick={() => onMode("conversation")}
+          >
+            <MessagesSquare size={15} /> Conversation
           </button>
           <button
             className={mode === "synthesis" ? "active" : ""}
+            aria-pressed={mode === "synthesis"}
+            disabled={busy}
             onClick={() => onMode("synthesis")}
           >
             <BookOpen size={15} /> Synthesis{" "}

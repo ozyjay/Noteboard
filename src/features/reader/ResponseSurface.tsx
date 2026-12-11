@@ -1,7 +1,9 @@
 import { Markdown } from "../../components/Markdown";
+import { memo } from "react";
 import { response } from "../../core/model";
 import { captureHighlight } from "../../core/selection";
 import type { ReaderPanelProps } from "./ReaderPanel";
+const ResponseMarkdown = memo(Markdown);
 type Props = Pick<
   ReaderPanelProps,
   | "busy"
@@ -82,7 +84,7 @@ export function ResponseSurface({
         )
       }
     >
-      <Markdown
+      <ResponseMarkdown
         text={response(readingNote!).text}
         citations={
           version?.origin === "generated"

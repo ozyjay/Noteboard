@@ -113,14 +113,14 @@ Develop the core within Noteboard first. Once interfaces and evaluation are stab
 
 ## Suggested delivery sequence
 
-| Phase | Proposed scope | Verification gate |
-| --- | --- | --- |
-| 1 | Read-only Conversation view and view switching | Exact path, version and source fidelity |
-| 2 | Native continuations and interactive composer | Correct ancestry, validation, cancellation and persistence |
-| 3 | Outline, search, bookmarks and branch navigation | Reliable jumps, keyboard access and long-path performance |
-| 4 | Advisory EffortReview and policy controls | Valid capability mapping, explicit decisions, no silent switching |
-| 5 | Review-required mode, effort history and retrospective review | Consistent generation gating and immutable provenance |
-| 6 | Evaluate reusable core and other host integrations | Stable interfaces and evidence of usefulness |
+| Phase | Proposed scope                                                | Verification gate                                                 |
+| ----- | ------------------------------------------------------------- | ----------------------------------------------------------------- |
+| 1     | Read-only Conversation view and view switching                | Exact path, version and source fidelity                           |
+| 2     | Native continuations and interactive composer                 | Correct ancestry, validation, cancellation and persistence        |
+| 3     | Outline, search, bookmarks and branch navigation              | Reliable jumps, keyboard access and long-path performance         |
+| 4     | Advisory EffortReview and policy controls                     | Valid capability mapping, explicit decisions, no silent switching |
+| 5     | Review-required mode, effort history and retrospective review | Consistent generation gating and immutable provenance             |
+| 6     | Evaluate reusable core and other host integrations            | Stable interfaces and evidence of usefulness                      |
 
 Each phase requires explicit approval before implementation. Existing Board and synthesis behaviour should remain available throughout.
 

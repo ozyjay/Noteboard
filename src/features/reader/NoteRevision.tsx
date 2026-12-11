@@ -16,16 +16,11 @@ import {
   uid,
   versionPrompt,
   type Board,
-  type Message,
   type Note,
   type ResponseVersion,
   type Settings,
 } from "../../core/model";
-import {
-  providerMessages,
-  type GenerationResult,
-  type ModelChoice,
-} from "../../core/providers";
+import { providerMessages, type ModelChoice } from "../../core/providers";
 import { combineFiles, type Attachment } from "../../core/research";
 import { useChatGPTModels } from "../../model-discovery";
 import { ResponseProfilePicker } from "../../components/ResponseProfilePicker";
@@ -33,6 +28,13 @@ import {
   boardProfile,
   profileInstructions,
 } from "../../core/response-profiles";
+import { EffortReviewControls } from "../effort-review/EffortReviewControls";
+import {
+  useReviewDecision,
+  type EffortReview,
+  type ReviewInput,
+} from "../effort-review/useEffortReview";
+import type { Generate } from "../generation/useGeneration";
 
 export type RevisionMode = "prompt" | "regenerate" | "edit" | "improve";
 export function NoteRevision({
@@ -42,7 +44,8 @@ export function NoteRevision({
   mode,
   settings,
   busy,
-  onGenerate,
+  generate,
+  effort,
   onSave,
   onClose,
   onCancel,
@@ -53,10 +56,8 @@ export function NoteRevision({
   mode: RevisionMode;
   settings: Settings;
   busy: boolean;
-  onGenerate: (
-    messages: Message[],
-    settings: Settings,
-  ) => Promise<GenerationResult>;
+  generate: Generate;
+  effort: EffortReview;
   onSave: (version: ResponseVersion) => void;
   onClose: () => void;
   onCancel: () => void;
@@ -100,6 +101,57 @@ export function NoteRevision({
     reasoningEffort,
     webSearch,
   };
+  const question = mode === "prompt" ? prompt.trim() : prompt;
+  function prepareRevision() {
+    const instructions = profileInstructions(
+      responseProfile,
+      settings.customInstructions,
+    );
+    return mode === "improve"
+      ? improvementContext(
+          board,
+          note.id,
+          base.id,
+          reviewPrompt.trim(),
+          instructions,
+          files,
+        )
+      : revisionContext(board, note.id, base.id, question, instructions, files);
+  }
+  function reviewInput(
+    prepared: ReturnType<typeof prepareRevision>,
+  ): ReviewInput {
+    return {
+      messages: providerMessages(
+        prepared.messages,
+        settings.provider,
+        webSearch,
+      ),
+      settings: requestSettings,
+      task: {
+        action: mode === "improve" ? "sanity-check" : "revision",
+        prompt: mode === "improve" ? reviewPrompt.trim() : question,
+        sources: [
+          ...Object.entries(prepared.ancestryVersions),
+          [note.id, base.id],
+        ],
+      },
+    };
+  }
+  let input: ReviewInput | undefined;
+  if (
+    effort.mode !== "off" &&
+    mode !== "edit" &&
+    question &&
+    (mode !== "improve" || reviewPrompt.trim())
+  ) {
+    try {
+      input = reviewInput(prepareRevision());
+    } catch {
+      // Submission reports the validation error next to the retained draft.
+    }
+  }
+  const review = useReviewDecision(effort, input);
   async function discover() {
     if (settings.provider === "chatgpt") {
       setError("");
@@ -122,6 +174,7 @@ export function NoteRevision({
       busy ||
       discovering ||
       readingFiles ||
+      review.blocked ||
       !prompt.trim() ||
       (mode === "edit" && !text.trim()) ||
       (mode === "improve" && !reviewPrompt.trim())
@@ -129,34 +182,16 @@ export function NoteRevision({
       return;
     setError("");
     try {
-      const question = mode === "prompt" ? prompt.trim() : prompt;
       if (question.length > 30000)
         throw new Error(
           "The prompt exceeds the 30,000-character revision limit. Edit it explicitly before regenerating; nothing has been truncated.",
         );
-      const { messages, ancestryVersions } =
-        mode === "improve"
-          ? improvementContext(
-              board,
-              note.id,
-              base.id,
-              reviewPrompt.trim(),
-              profileInstructions(responseProfile, settings.customInstructions),
-              files,
-            )
-          : revisionContext(
-              board,
-              note.id,
-              base.id,
-              question,
-              profileInstructions(responseProfile, settings.customInstructions),
-              files,
-            );
+      const prepared = prepareRevision();
       const common = {
         id: uid(),
         createdAt: now(),
         prompt: question,
-        ancestryVersions,
+        ancestryVersions: prepared.ancestryVersions,
         basedOnVersionId: base.id,
         files: combineFiles(versionFiles(base), files).length
           ? combineFiles(versionFiles(base), files)
@@ -173,12 +208,10 @@ export function NoteRevision({
           estimatedTokens: null,
         });
       } else {
-        const context = providerMessages(
-          messages,
-          settings.provider,
-          webSearch,
-        );
-        const result = await onGenerate(context, requestSettings);
+        const request = reviewInput(prepared);
+        const decision = review.decision;
+        review.reset();
+        const result = await generate(request, "explore", decision);
         onSave({
           ...common,
           origin: "generated",
@@ -186,9 +219,10 @@ export function NoteRevision({
           provider: settings.provider,
           model: result.model,
           reasoningEffort: result.reasoningEffort,
+          effortReview: result.effortReview,
           webResearch: result.webResearch,
-          context,
-          estimatedTokens: estimateTokens(context),
+          context: request.messages,
+          estimatedTokens: estimateTokens(request.messages),
           usage: result.usage,
         });
       }
@@ -361,6 +395,7 @@ export function NoteRevision({
               onLoading={setReadingFiles}
             />
           )}
+          <EffortReviewControls {...{ review, effort }} />
           {busy && (
             <div className="generation-progress" role="status">
               <LoaderCircle className="spin" size={18} />
@@ -381,6 +416,7 @@ export function NoteRevision({
                 busy ||
                 discovering ||
                 readingFiles ||
+                review.blocked ||
                 !prompt.trim() ||
                 (mode === "edit" && !text.trim()) ||
                 (mode === "improve" && !reviewPrompt.trim())

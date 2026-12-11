@@ -16,11 +16,13 @@ export function GenerationView({
   progress,
   synthetic,
   onCancel,
+  inline = false,
 }: {
   question: string;
   progress: GenerationPreview;
   synthetic: boolean;
   onCancel: () => void;
+  inline?: boolean;
 }) {
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
@@ -31,11 +33,19 @@ export function GenerationView({
     return () => window.clearInterval(timer);
   }, [progress.startedAt]);
   return (
-    <div className="modal-backdrop generation-backdrop">
+    <div
+      className={
+        inline
+          ? "conversation-generation"
+          : "modal-backdrop generation-backdrop"
+      }
+    >
       <section
-        className="modal generation-view"
-        role="dialog"
-        aria-modal="true"
+        className={
+          inline ? "generation-view inline-generation" : "modal generation-view"
+        }
+        role={inline ? "region" : "dialog"}
+        aria-modal={inline ? undefined : true}
         aria-label="Generating Note"
       >
         <div className="generation-heading">

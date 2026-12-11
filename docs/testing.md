@@ -51,3 +51,7 @@ Browser feature suites live in `tests/browser/`; the browser Playwright project 
 `npm run size:report` reports authored files over 400 lines. `npm run check` includes `size:check`, which requires a bounded exception for files above 500 lines. The exception file explains the retained ChatGPT protocol/credential integration suite.
 
 The delayed-save browser scenario explicitly holds an initial write, queues a newer rename snapshot, confirms deletion and then releases the write. It verifies write/delete order, skips the queued deleted snapshot, and reopens only the remaining Board. The synthesis export scenario edits an unsaved document, exports the Board, checks original/source records and one appended revision, then navigates and reopens without duplicating the revision. Both use isolated synthetic data.
+
+## Conversation and EffortReview
+
+Conversation checks exercise pinned native follow-ups, exact version paths, explicit reply targets, sibling isolation, outline navigation, bookmarks, reopening and locating turns on the Board. Domain coverage checks JSON validation and close/reopen through SQLite. EffortReview checks task changes, catalogue capability states, draft invalidation and generation gating using synthetic tasks and a mocked ChatGPT catalogue and bridge. The deterministic baseline and mocked requests leave live model acceptance and recommendation effectiveness unverified.

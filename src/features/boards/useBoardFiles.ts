@@ -2,6 +2,7 @@ import { useRef, useState, type ChangeEvent } from "react";
 import { MAX_EXPORT_BYTES } from "../../core/chatgpt-import";
 import { now, uid, validateBoard, type Board } from "../../core/model";
 import { download, errorText } from "../workspace/browser-actions";
+import { boardReviewMode } from "../effort-review/useEffortReview";
 import type { useBoardStore } from "./useBoardStore";
 
 export function useBoardFiles({
@@ -56,7 +57,16 @@ export function useBoardFiles({
   function exportCurrentBoard() {
     if (!board) return;
     preserveDraft();
-    const serialised = JSON.stringify(withDocumentDraft(board), null, 2);
+    const serialised = JSON.stringify(
+      {
+        ...withDocumentDraft(board),
+        effortReviewSuggestion:
+          boardReviewMode(store.settings, board.id) ??
+          board.effortReviewSuggestion,
+      },
+      null,
+      2,
+    );
     if (new TextEncoder().encode(serialised).byteLength > MAX_EXPORT_BYTES) {
       setError(
         "This Board exceeds the 50 MB export/import limit, including attached files and recorded contexts. Nothing has been removed.",

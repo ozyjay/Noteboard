@@ -151,7 +151,7 @@ it("retains files and web provenance across context, reviews, schema migration a
     ancestryVersions: {},
   });
   const migration = validateBoard({ ...board, schemaVersion: 3 });
-  expect(migration.schemaVersion).toBe(4);
+  expect(migration.schemaVersion).toBe(5);
   expect(migration.notes[0].versions[0]).toEqual(version);
   const dir = mkdtempSync(path.join(tmpdir(), "noteboard-research-"));
   try {

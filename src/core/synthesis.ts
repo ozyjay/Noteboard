@@ -33,7 +33,8 @@ export function journey(board: Board, ids: string[]): string {
       .map((id, i) => {
         const n = board.notes.find((n) => n.id === id)!;
         const edge = board.edges.find((e) => e.target === id);
-        const h = edge?.highlight;
+        const h =
+          edge?.kind === "native-continuation" ? undefined : edge?.highlight;
         return `## ${i + 1}. ${versionPrompt(n)}\n\n[Open source Note](inquiry://note/${id})${edge?.kind === "continuation" ? "\n\nImported continuation." : ""}${h ? `\n\n${edge?.kind === "continuation" ? "Retrospective Highlight" : "Explored passage"}: “${highlightLabel(h)}”` : ""}\n\n${response(n).origin === "edited" ? "> Human-edited response.\n\n" : ""}${citationMarkdown(response(n).text, versionResearch(response(n))?.citations)}`;
       })
       .join("\n\n---\n\n")

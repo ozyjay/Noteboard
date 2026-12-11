@@ -2,6 +2,17 @@ import { z } from "zod";
 import { AttachmentsSchema, WebResearchSchema } from "./research";
 import { ResponseProfileSchema } from "./response-profiles";
 import {
+  EffortReviewRecordSchema,
+  ReasoningEffortSchema,
+  RetrospectiveReviewSchema,
+  ReviewModeSchema,
+} from "./effort-review/records";
+import { validateBoardGraph } from "./validate-board-graph";
+export {
+  ReasoningEffortSchema,
+  type ReasoningEffort,
+} from "./effort-review/records";
+import {
   defaultCustomInstructions,
   MAX_CUSTOM_INSTRUCTIONS,
 } from "./instructions";
@@ -29,17 +40,6 @@ export const AppearanceSchema = z.object({
 });
 export type Appearance = z.infer<typeof AppearanceSchema>;
 export const defaultAppearance: Appearance = AppearanceSchema.parse({});
-export const ReasoningEffortSchema = z.enum([
-  "none",
-  "minimal",
-  "low",
-  "medium",
-  "high",
-  "xhigh",
-  "max",
-  "ultra",
-]);
-export type ReasoningEffort = z.infer<typeof ReasoningEffortSchema>;
 export const SettingsSchema = z.object({
   provider: z.enum(["demo", "ollama", "chatgpt"]),
   endpoint: z.string().max(300),
@@ -54,6 +54,8 @@ export const SettingsSchema = z.object({
   contextLimit: z.number().int().min(1024).max(1000000),
   appearance: AppearanceSchema.default(defaultAppearance),
   depthReminder: z.number().int().min(1).max(100),
+  effortReviewMode: ReviewModeSchema.optional(),
+  boardEffortReviewModes: z.record(z.string(), ReviewModeSchema).optional(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export const defaults: Settings = {
@@ -79,6 +81,7 @@ const GeneratedVersionSchema = z.object({
   files: AttachmentsSchema.optional(),
   webResearch: WebResearchSchema.optional(),
   reasoningEffort: ReasoningEffortSchema.optional(),
+  effortReview: EffortReviewRecordSchema.optional(),
   context: z.array(MessageSchema),
   estimatedTokens: z.number(),
   prompt: z.string().min(1).max(30000).optional(),
@@ -172,13 +175,23 @@ export const ContinuationEdgeSchema = z.object({
 export const EdgeSchema = z.discriminatedUnion("kind", [
   BranchEdgeSchema,
   ContinuationEdgeSchema,
+  z.object({
+    kind: z.literal("native-continuation"),
+    id: z.string(),
+    source: z.string(),
+    target: z.string(),
+    sourceVersionId: z.string().min(1),
+    highlight: z.never().optional(),
+  }),
 ]);
 export const edgeLabel = (edge: z.infer<typeof EdgeSchema>) =>
-  edge.kind === "continuation"
-    ? edge.highlight
-      ? "Retrospective Highlight: " + highlightLabel(edge.highlight)
-      : "Imported continuation"
-    : highlightLabel(edge.highlight);
+  edge.kind === "native-continuation"
+    ? "Follow-up"
+    : edge.kind === "continuation"
+      ? edge.highlight
+        ? "Retrospective Highlight: " + highlightLabel(edge.highlight)
+        : "Imported continuation"
+      : highlightLabel(edge.highlight);
 export type InquiryEdge = z.infer<typeof EdgeSchema>;
 export const DocumentVersionSchema = z.object({
   id: z.string(),
@@ -188,6 +201,7 @@ export const DocumentVersionSchema = z.object({
   provider: z.enum(["demo", "ollama", "chatgpt", "human"]),
   model: z.string(),
   reasoningEffort: ReasoningEffortSchema.optional(),
+  effortReview: EffortReviewRecordSchema.optional(),
   context: z.array(MessageSchema),
 });
 export const ArtefactSchema = z.object({
@@ -201,7 +215,7 @@ export const ArtefactSchema = z.object({
 });
 export type Artefact = z.infer<typeof ArtefactSchema>;
 export const BoardSchema = z.object({
-  schemaVersion: z.literal(4),
+  schemaVersion: z.literal(5),
   id: z.string(),
   title: z.string().min(1).max(200),
   responseProfile: ResponseProfileSchema.optional(),
@@ -210,6 +224,13 @@ export const BoardSchema = z.object({
   notes: z.array(NoteSchema),
   edges: z.array(EdgeSchema),
   artefacts: z.array(ArtefactSchema),
+  bookmarks: z
+    .array(
+      z.object({ noteId: z.string().min(1), versionId: z.string().min(1) }),
+    )
+    .optional(),
+  effortReviewSuggestion: ReviewModeSchema.optional(),
+  retrospectiveReviews: z.array(RetrospectiveReviewSchema).optional(),
   viewport: z
     .object({ x: z.number(), y: z.number(), zoom: z.number().min(0.1).max(2) })
     .optional(),
@@ -227,7 +248,7 @@ export function noteAtVersion(note: Note, versionId: string): Note {
 }
 export function newBoard(title = "Untitled inquiry"): Board {
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
     id: uid(),
     title,
     responseProfile: "explore",
@@ -251,17 +272,22 @@ export function validateBoard(value: unknown): Board {
   });
   const header = z.object({ schemaVersion: z.number() }).parse(value);
   const migrated = header.schemaVersion === 1 ? legacy.parse(value) : undefined;
-  const previous =
-    header.schemaVersion === 2 || header.schemaVersion === 3
-      ? BoardSchema.extend({
-          schemaVersion: z.union([z.literal(2), z.literal(3)]),
-        }).parse(value)
-      : undefined;
+  const previous = [2, 3, 4].includes(header.schemaVersion)
+    ? BoardSchema.extend({
+        schemaVersion: z.union([z.literal(2), z.literal(3), z.literal(4)]),
+        edges: z.array(
+          z.discriminatedUnion("kind", [
+            BranchEdgeSchema,
+            ContinuationEdgeSchema,
+          ]),
+        ),
+      }).parse(value)
+    : undefined;
   const b = BoardSchema.parse(
     migrated
       ? {
           ...migrated,
-          schemaVersion: 4,
+          schemaVersion: 5,
           notes: migrated.notes.map((n) => ({
             ...n,
             versions: n.versions.map((v) => ({ ...v, origin: "generated" })),
@@ -269,126 +295,9 @@ export function validateBoard(value: unknown): Board {
           edges: migrated.edges.map((e) => ({ ...e, kind: "highlight" })),
         }
       : previous
-        ? { ...previous, schemaVersion: 4 }
+        ? { ...previous, schemaVersion: 5 }
         : value,
   );
-  const noteById = new Map(b.notes.map((n) => [n.id, n]));
-  const ids = new Set(noteById.keys());
-  if (ids.size !== b.notes.length)
-    throw new Error("Duplicate Note identifiers");
-  if (
-    new Set(b.edges.map((e) => e.id)).size !== b.edges.length ||
-    new Set(b.artefacts.map((a) => a.id)).size !== b.artefacts.length
-  )
-    throw new Error("Duplicate record identifiers");
-  const parents = new Map<string, string>();
-  for (const e of b.edges) {
-    if (
-      !ids.has(e.source) ||
-      !ids.has(e.target) ||
-      e.source === e.target ||
-      parents.has(e.target)
-    )
-      throw new Error("Each child must have one existing parent");
-    parents.set(e.target, e.source);
-    const n = noteById.get(e.source)!;
-    if (e.kind === "continuation") {
-      const target = noteById.get(e.target)!;
-      const from = n.versions[0];
-      const to = target.versions[0];
-      if (
-        from.origin !== "imported" ||
-        to.origin !== "imported" ||
-        from.provenance.conversationId !== to.provenance.conversationId ||
-        from.provenance.responseMessageId !== e.sourceMessageId ||
-        to.provenance.promptMessageId !== e.targetMessageId
-      )
-        throw new Error("Invalid imported continuation provenance");
-    }
-    const h = e.highlight;
-    if (!h) continue;
-    if (e.kind === "continuation" && h.versionId !== n.versions[0].id)
-      throw new Error(
-        "Retrospective Highlights must reference the original imported response",
-      );
-    const v = n.versions.find((v) => v.id === h.versionId);
-    const surface = h.surface === "rendered" ? h.renderedText : v?.text;
-    if (
-      h.sourceId !== e.source ||
-      !v ||
-      !surface ||
-      surface.slice(h.start, h.end) !== h.text
-    )
-      throw new Error("Invalid Highlight provenance");
-  }
-  const completed = new Set<string>();
-  for (const id of ids) {
-    const visited = new Set<string>();
-    let current: string | undefined = id;
-    while (current && !completed.has(current)) {
-      if (visited.has(current)) throw new Error("Cycles are not allowed");
-      visited.add(current);
-      current = parents.get(current);
-    }
-    for (const id of visited) completed.add(id);
-  }
-  if (b.notes.length && b.notes.length - b.edges.length !== 1)
-    throw new Error("A Board must contain one rooted tree");
-  function validateVersions(note: Note, checkAncestry: boolean) {
-    const seen = new Set<string>();
-    const ancestors = new Set<string>();
-    let parent = parents.get(note.id);
-    while (parent) {
-      ancestors.add(parent);
-      parent = parents.get(parent);
-    }
-    for (const v of note.versions) {
-      if (
-        v.origin === "generated" &&
-        v.webResearch?.citations.some(
-          (citation) => citation.end > v.text.length,
-        )
-      )
-        throw new Error("Invalid web citation range");
-      if (seen.has(v.id))
-        throw new Error("Duplicate response version identifiers");
-      if (
-        "basedOnVersionId" in v &&
-        v.basedOnVersionId &&
-        !seen.has(v.basedOnVersionId)
-      )
-        throw new Error("Invalid revision source");
-      if (checkAncestry && "ancestryVersions" in v && v.ancestryVersions) {
-        if (
-          Object.keys(v.ancestryVersions).length !== ancestors.size ||
-          Object.entries(v.ancestryVersions).some(
-            ([id, version]) =>
-              !ancestors.has(id) ||
-              !noteById.get(id)?.versions.some((v) => v.id === version),
-          )
-        )
-          throw new Error("Invalid ancestral response version");
-      }
-      seen.add(v.id);
-    }
-  }
-  for (const note of b.notes) validateVersions(note, true);
-  for (const a of b.artefacts) {
-    const archived = a.archivedSources ?? [];
-    if (
-      new Set(archived.map((n) => n.id)).size !== archived.length ||
-      archived.some((n) => ids.has(n.id) || !a.noteIds.includes(n.id))
-    )
-      throw new Error("Invalid archived synthesis source");
-    for (const note of archived) validateVersions(note, false);
-    for (const id of a.noteIds) {
-      const source = noteById.get(id) ?? archived.find((n) => n.id === id);
-      if (
-        !source ||
-        !source.versions.some((v) => v.id === a.sourceVersions[id])
-      )
-        throw new Error("Invalid synthesis source");
-    }
-  }
+  validateBoardGraph(b);
   return b;
 }

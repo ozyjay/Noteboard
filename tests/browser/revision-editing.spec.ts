@@ -64,7 +64,7 @@ test("Note revisions preserve old Highlights, synthesis sources and prompts afte
   await page
     .getByRole("button", { name: "Create artefact", exact: true })
     .click();
-  await page.getByRole("button", { name: "Explore", exact: true }).click();
+  await page.getByRole("button", { name: "Board", exact: true }).click();
   await page.locator(".note-card .note-prompt").first().click();
   await page
     .getByRole("button", { name: "Edit prompt and regenerate", exact: true })

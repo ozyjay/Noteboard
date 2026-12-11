@@ -1,8 +1,14 @@
 import { ArrowUpRight, GitBranch, LoaderCircle, Square, X } from "lucide-react";
-import { type Dispatch, type FormEvent, type SetStateAction } from "react";
+import {
+  useId,
+  type Dispatch,
+  type FormEvent,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
 import { bridge } from "../../bridge";
 import { ResearchInputs } from "../../components/ResearchInputs";
-import { ThinkingEffort } from "../../components/ThinkingEffort";
+import { ComposerModelControls } from "./ComposerModelControls";
 import { ResponseProfilePicker } from "../../components/ResponseProfilePicker";
 import { profileInstructions } from "../../core/response-profiles";
 import { MAX_CUSTOM_INSTRUCTIONS } from "../../core/instructions";
@@ -10,15 +16,27 @@ import {
   ancestry,
   buildContext,
   estimateTokens,
+  sourceReference,
   versionFiles,
   versionPath,
+  type ConversationSource,
 } from "../../core/context";
-import { highlightLabel, type Board, type Settings } from "../../core/model";
+import {
+  highlightLabel,
+  versionPrompt,
+  type Board,
+  type Settings,
+} from "../../core/model";
 import { type ModelChoice } from "../../core/providers";
 import { errorText } from "../workspace/browser-actions";
 import { type ComposerDraft } from "./types";
 import { GenerationView } from "../generation/GenerationView";
 import { type GenerationPreview } from "../generation/useGeneration";
+import { EffortReviewControls } from "../effort-review/EffortReviewControls";
+import type {
+  EffortReview,
+  useReviewDecision,
+} from "../effort-review/useEffortReview";
 
 interface Props {
   composer: ComposerDraft;
@@ -39,6 +57,10 @@ interface Props {
   onCancel: () => void;
   composerReading: boolean;
   progress?: GenerationPreview;
+  inline?: boolean;
+  source?: ConversationSource;
+  review: ReturnType<typeof useReviewDecision>;
+  effort: EffortReview;
 }
 export function NoteComposer({
   composer,
@@ -59,7 +81,16 @@ export function NoteComposer({
   onCancel,
   composerReading,
   progress,
+  inline = false,
+  source,
+  review,
+  effort,
 }: Props) {
+  const hintId = useId();
+  const ref = source && sourceReference(source);
+  const path =
+    board && ref ? versionPath(board, ref.noteId, ref.versionId) : [];
+  const target = path.at(-1);
   if (busy && progress)
     return (
       <GenerationView
@@ -67,70 +98,94 @@ export function NoteComposer({
         progress={progress}
         synthetic={settings.provider === "demo"}
         onCancel={onCancel}
+        inline={inline}
       />
     );
   return (
-    <div className="modal-backdrop">
-      <section
-        className="modal composer"
-        role="dialog"
-        aria-modal="true"
-        aria-label={
-          composer.highlight ? "Explore a passage" : "Start an inquiry"
-        }
-      >
-        <div className="panel-head">
-          <span>
-            <GitBranch size={16} />
-            {composer.highlight ? "FOLLOW A NEW THREAD" : "START AN INQUIRY"}
-          </span>
-          <button
-            aria-label="Close composer"
-            disabled={busy}
-            onClick={() => {
-              setComposer(null);
-            }}
-          >
-            <X size={18} />
-          </button>
-        </div>
-        <h2>
-          {composer.highlight
-            ? "What would you like to explore?"
-            : "Begin with a question."}
-        </h2>
-        {composer.highlight && (
-          <blockquote>{highlightLabel(composer.highlight)}</blockquote>
-        )}
-        <form onSubmit={submitPrompt}>
-          <label>
-            Your question
-            <textarea
-              autoFocus
-              required
-              maxLength={30000}
-              value={prompt}
+    <ComposerFrame
+      inline={inline}
+      title={composer.highlight ? "Explore a passage" : "Start an inquiry"}
+    >
+      {!inline && (
+        <>
+          <div className="panel-head">
+            <span>
+              <GitBranch size={16} />
+              {composer.highlight ? "FOLLOW A NEW THREAD" : "START AN INQUIRY"}
+            </span>
+            <button
+              aria-label="Close composer"
               disabled={busy}
-              onChange={(e) => setPrompt(e.target.value)}
-              aria-describedby="prompt-keyboard-hint"
-              onKeyDown={(e) => {
-                if (
-                  e.key === "Enter" &&
-                  !e.shiftKey &&
-                  !e.nativeEvent.isComposing &&
-                  e.nativeEvent.keyCode !== 229
-                ) {
-                  e.preventDefault();
-                  if (!e.repeat && !busy && prompt.trim())
-                    e.currentTarget.form?.requestSubmit();
-                }
+              onClick={() => {
+                setComposer(null);
               }}
-              placeholder="What are you curious about?"
-            />
-          </label>
-          <p id="prompt-keyboard-hint" className="muted keyboard-hint">
-            Enter to send · Shift+Enter for a new line
+            >
+              <X size={18} />
+            </button>
+          </div>
+          <h2>
+            {composer.highlight
+              ? "What would you like to explore?"
+              : "Begin with a question."}
+          </h2>
+          {composer.highlight && (
+            <blockquote>{highlightLabel(composer.highlight)}</blockquote>
+          )}
+        </>
+      )}
+      <form onSubmit={submitPrompt}>
+        {inline && target && (
+          <p
+            className="conversation-reply-target"
+            title={versionPrompt(target.note, target.version)}
+          >
+            Replying to{" "}
+            <strong>
+              {target.note.title ?? versionPrompt(target.note, target.version)}
+            </strong>
+            {" · v"}
+            {target.note.versions.indexOf(target.version) + 1}
           </p>
+        )}
+        <label className="request-prompt">
+          Your question
+          <textarea
+            autoFocus={!inline}
+            required
+            maxLength={30000}
+            value={prompt}
+            disabled={busy}
+            onChange={(e) => setPrompt(e.target.value)}
+            aria-describedby={hintId}
+            onKeyDown={(e) => {
+              if (
+                e.key === "Enter" &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing &&
+                e.nativeEvent.keyCode !== 229
+              ) {
+                e.preventDefault();
+                if (!e.repeat && !busy && !review.blocked && prompt.trim())
+                  e.currentTarget.form?.requestSubmit();
+              }
+            }}
+            placeholder="What are you curious about?"
+          />
+        </label>
+        <p id={hintId} className="muted keyboard-hint">
+          Enter to send · Shift+Enter for a new line
+        </p>
+        <RequestOptions
+          inline={inline}
+          label={
+            settings.provider === "demo"
+              ? "Synthetic demo"
+              : [
+                  composer.model || "Provider default",
+                  composer.reasoningEffort || "Model default",
+                ].join(" · ")
+          }
+        >
           <ResponseProfilePicker
             value={composer.responseProfile}
             disabled={busy}
@@ -175,81 +230,25 @@ export function NoteComposer({
               earlier responses stay unchanged.
             </p>
           </details>
-          {settings.provider !== "demo" && (
-            <>
-              <div className="revision-model">
-                <label>
-                  Model
-                  <select
-                    aria-label="Note model"
-                    value={composer.model}
-                    disabled={busy || composerDiscovering}
-                    onChange={(event) =>
-                      setComposer(
-                        (current) =>
-                          current && {
-                            ...current,
-                            model: event.target.value,
-                            reasoningEffort: undefined,
-                          },
-                      )
-                    }
-                  >
-                    {[...composerModelOptions].map(([id, name]) => (
-                      <option key={id} value={id}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={busy || composerDiscovering}
-                  onClick={() => void discoverComposerModels()}
-                >
-                  {composerDiscovering
-                    ? "Discovering…"
-                    : settings.provider === "chatgpt"
-                      ? "Refresh models"
-                      : "Discover models"}
-                </button>
-              </div>
-              {settings.provider === "chatgpt" && (
-                <ThinkingEffort
-                  ariaLabel="Note thinking effort"
-                  choices={composerModels}
-                  model={composer.model}
-                  value={composer.reasoningEffort}
-                  disabled={busy || composerDiscovering}
-                  onChange={(reasoningEffort) =>
-                    setComposer(
-                      (current) =>
-                        current && {
-                          ...current,
-                          reasoningEffort,
-                        },
-                    )
-                  }
-                />
-              )}
-              <p className="muted">
-                Applies to this Note only. Saved provider settings stay the
-                same.
-                {settings.provider === "chatgpt" &&
-                  " Higher thinking effort can take longer and use more of your plan. Supported levels vary by model."}
-              </p>
-            </>
-          )}
-          {composer.highlight &&
+          <ComposerModelControls
+            {...{
+              settings,
+              composer,
+              setComposer,
+              busy,
+              composerDiscovering,
+              composerModelOptions,
+              discoverComposerModels,
+              composerModels,
+            }}
+          />
+          {ref &&
             board &&
-            ancestry(board, composer.highlight.sourceId).length >=
-              settings.depthReminder && (
+            ancestry(board, ref.noteId).length >= settings.depthReminder && (
               <p className="reminder">
-                This branch will reach{" "}
-                {ancestry(board, composer.highlight.sourceId).length} steps.
-                Consider consolidating when you are ready; you can continue
-                exploring.
+                This branch will reach {ancestry(board, ref.noteId).length}{" "}
+                steps. Consider consolidating when you are ready; you can
+                continue exploring.
               </p>
             )}
           <div className="composer-meta">
@@ -264,7 +263,7 @@ export function NoteComposer({
                     buildContext(
                       board,
                       prompt,
-                      composer.highlight,
+                      source,
                       profileInstructions(
                         composer.responseProfile,
                         composer.customInstructions,
@@ -297,15 +296,7 @@ export function NoteComposer({
           {settings.provider === "chatgpt" && (
             <ResearchInputs
               files={composer.files}
-              existing={
-                composer.highlight
-                  ? versionPath(
-                      board!,
-                      composer.highlight.sourceId,
-                      composer.highlight.versionId,
-                    ).flatMap(({ version }) => versionFiles(version))
-                  : []
-              }
+              existing={path.flatMap(({ version }) => versionFiles(version))}
               onChange={(files) =>
                 setComposer((current) => current && { ...current, files })
               }
@@ -317,28 +308,47 @@ export function NoteComposer({
               onLoading={setComposerReading}
             />
           )}
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
-          {busy && (
-            <div className="generation-progress" role="status">
-              <LoaderCircle className="spin" size={18} aria-hidden="true" />
-              Generating your response…
-            </div>
-          )}
-          <div className="modal-actions">
-            {busy ? (
+          {settings.provider !== "chatgpt" && composer.files.length > 0 && (
+            <p className="muted small">
+              Attachments require ChatGPT:{" "}
+              {composer.files.map(({ name }) => name).join(", ")}.{" "}
               <button
                 type="button"
                 className="secondary"
-                data-modal-focus
-                onClick={onCancel}
+                disabled={busy}
+                onClick={() =>
+                  setComposer((current) => current && { ...current, files: [] })
+                }
               >
-                <Square size={13} /> Cancel generation
+                Remove attachments
               </button>
-            ) : (
+            </p>
+          )}
+        </RequestOptions>
+        <EffortReviewControls effort={effort} review={review} />
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        {busy && (
+          <div className="generation-progress" role="status">
+            <LoaderCircle className="spin" size={18} aria-hidden="true" />
+            Generating your response…
+          </div>
+        )}
+        <div className="modal-actions">
+          {busy ? (
+            <button
+              type="button"
+              className="secondary"
+              data-modal-focus
+              onClick={onCancel}
+            >
+              <Square size={13} /> Cancel generation
+            </button>
+          ) : (
+            !inline && (
               <button
                 type="button"
                 className="secondary"
@@ -346,26 +356,81 @@ export function NoteComposer({
               >
                 Cancel
               </button>
-            )}
-            <button
-              className="primary"
-              disabled={
-                busy || composerDiscovering || composerReading || !prompt.trim()
-              }
-            >
-              {busy ? (
-                <LoaderCircle className="spin" size={16} />
-              ) : (
-                <ArrowUpRight size={16} />
-              )}{" "}
-              {busy
-                ? "Exploring…"
+            )
+          )}
+          <button
+            className="primary"
+            disabled={
+              busy ||
+              composerDiscovering ||
+              composerReading ||
+              !prompt.trim() ||
+              review.blocked
+            }
+          >
+            {busy ? (
+              <LoaderCircle className="spin" size={16} />
+            ) : (
+              <ArrowUpRight size={16} />
+            )}{" "}
+            {busy
+              ? "Exploring…"
+              : inline
+                ? "Send"
                 : composer.highlight
                   ? "Create branch"
                   : "Ask & explore"}
-            </button>
-          </div>
-        </form>
+          </button>
+        </div>
+      </form>
+    </ComposerFrame>
+  );
+}
+
+function RequestOptions({
+  inline,
+  label,
+  children,
+}: {
+  inline: boolean;
+  label: string;
+  children: ReactNode;
+}) {
+  return inline ? (
+    <details className="conversation-request-options">
+      <summary>Request options · {label}</summary>
+      {children}
+    </details>
+  ) : (
+    children
+  );
+}
+
+function ComposerFrame({
+  inline,
+  title,
+  children,
+}: {
+  inline: boolean;
+  title: string;
+  children: ReactNode;
+}) {
+  return inline ? (
+    <section
+      className="conversation-composer"
+      aria-label="Conversation composer"
+    >
+      {children}
+    </section>
+  ) : (
+    <div className="modal-backdrop">
+      <section
+        className="modal composer"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+      >
+        {children}
       </section>
     </div>
   );
