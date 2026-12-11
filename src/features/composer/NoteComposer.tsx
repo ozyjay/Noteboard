@@ -375,11 +375,13 @@ export function NoteComposer({
             )}{" "}
             {busy
               ? "Exploring…"
-              : inline
-                ? "Send"
-                : composer.highlight
-                  ? "Create branch"
-                  : "Ask & explore"}
+              : review.assessOnSend
+                ? "Assess task"
+                : inline
+                  ? "Send"
+                  : composer.highlight
+                    ? "Create branch"
+                    : "Ask & explore"}
           </button>
         </div>
       </form>

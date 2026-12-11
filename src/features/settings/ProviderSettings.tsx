@@ -1,6 +1,6 @@
 import { Check, Settings2, X } from "lucide-react";
 import { type Dispatch, type FormEvent, type SetStateAction } from "react";
-import { desktop } from "../../bridge";
+import { bridge, desktop } from "../../bridge";
 import { ThinkingEffort } from "../../components/ThinkingEffort";
 import {
   defaultCustomInstructions,
@@ -9,6 +9,7 @@ import {
 import { type Settings } from "../../core/model";
 import { type ModelChoice } from "../../core/providers";
 import { ChatGPTSettings } from "./ChatGPTSettings";
+import { EffortAssessorSettings } from "./EffortAssessorSettings";
 import { ReviewModePicker } from "../effort-review/EffortReviewControls";
 
 interface Props {
@@ -245,6 +246,15 @@ export function ProviderSettings({
               setSettingsDraft((current) => ({ ...current, effortReviewMode }))
             }
           />
+          {bridge.assessTask && (
+            <EffortAssessorSettings
+              settings={settingsDraft}
+              disabled={accountBusy}
+              onChange={(effortAssessor) =>
+                setSettingsDraft((current) => ({ ...current, effortAssessor }))
+              }
+            />
+          )}
           <label>
             Custom instructions
             <textarea

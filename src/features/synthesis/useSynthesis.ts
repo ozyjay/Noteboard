@@ -133,9 +133,12 @@ export function useSynthesis({
       } else {
         const request = prepare(board, ids);
         context = request.messages;
-        const decision = review.decision;
-        review.reset();
-        const result = await generate(request, "synthesis", decision);
+        if (review.assessOnSend) {
+          review.startAssessment();
+          return;
+        }
+        review.resetDecision();
+        const result = await generate(request, "synthesis", review.submission);
         text = result.text;
         model = result.model;
         reasoningEffort = result.reasoningEffort;

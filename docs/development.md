@@ -101,6 +101,10 @@ Open **Conversation** to read and continue the Board's active path. Use the outl
 
 Set the workspace effort policy in **Provider settings**, or set a Board override through **More → EffortReview policy**. Advisory offers request-local recommendations. Review required pauses Send for unresolved assessments on models with effort controls. When there is no effort control, the inapplicable status explains why the request can proceed. Open the effort record beside a completed Note or synthesis version to see which setting was selected, recommended and requested.
 
+When EffortReview is unsure about the task, choose a **Task type**. Use **Change task type** to revise an earlier recommendation. The task type affects the effort recommendation for this request.
+
+To use a model for assessment, choose Ollama or ChatGPT under **Provider settings → Effort assessor** and select a model. The assessor receives the current query and request kind. ChatGPT assessment uses a separate request that can count towards your plan allowance. Ollama assessment connects to the local server. When the rules are unsure, use **Assess task** and review the result before sending the answer request. If assessment fails, choose the task type or retry. Advisory also allows sending with the current effort.
+
 ## Data and failures
 
 ChatGPT Note composers and generation revision dialogs include **Allow web search when useful** and **Attach files**. Search starts enabled unless you turn off **Enable web search by default for Notes** in Provider settings. The per-request switch does not change your saved default. **Sanity check & improve** can now use search when enabled. A completed response shows whether search was actually used, with clickable inline citations and a source list; source links open your external browser. Availability depends on the model and account/workspace policy. Errors remain visible without a billed-provider fallback. Generated synthesis uses selected Notes and their recorded sources rather than enabling new searches.

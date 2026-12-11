@@ -218,7 +218,11 @@ export function SynthesisDialog({
               ) : (
                 <Sparkles size={15} />
               )}{" "}
-              {busy ? "Synthesising…" : "Create artefact"}
+              {busy
+                ? "Synthesising…"
+                : format !== "journey" && review.assessOnSend
+                  ? "Assess task"
+                  : "Create artefact"}
             </button>
           </div>
         </form>

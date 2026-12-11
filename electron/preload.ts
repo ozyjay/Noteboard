@@ -15,6 +15,7 @@ const bridge: InquiryBridge = {
   getSettings: () => ipcRenderer.invoke("settings:get"),
   saveSettings: (s) => ipcRenderer.invoke("settings:save", s),
   models: (s, refresh) => ipcRenderer.invoke("provider:models", s, refresh),
+  assessTask: (request) => ipcRenderer.invoke("effort:assess", request),
   generate: (r) => ipcRenderer.invoke("provider:generate", r),
   cancel: (id) => ipcRenderer.invoke("provider:cancel", id),
   onDelta(listener) {

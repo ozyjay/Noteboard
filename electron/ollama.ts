@@ -23,7 +23,7 @@ export function localEndpoint(raw: string) {
 }
 async function checkedFetch(url: string, init: RequestInit) {
   try {
-    const r = await fetch(url, init);
+    const r = await fetch(url, { ...init, redirect: "error" });
     if (!r.ok)
       throw new Error(
         `Ollama returned HTTP ${r.status}: ${(await r.text()).slice(0, 400)}`,

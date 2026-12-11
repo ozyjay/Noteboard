@@ -15,6 +15,8 @@ import { MessageSchema, SettingsSchema } from "../src/core/model";
 import { demoProvider, validateRequestFeatures } from "../src/core/providers";
 import { WebUrlSchema } from "../src/core/research";
 import { ollamaProvider, localEndpoint } from "./ollama";
+import { assessTask } from "./effort-assessment";
+import { AssessmentRequestSchema } from "../src/core/effort-review/task-assessment";
 import { assertBudget } from "../src/core/context";
 import { ChatGPTAuth, type CredentialCipher } from "./chatgpt-auth";
 import { macCredentialCipher } from "./macos-credentials";
@@ -30,6 +32,7 @@ let auth: ChatGPTAuth;
 let store: Store;
 let window: BrowserWindow | null = null;
 const pending = new Map<string, AbortController>();
+const discoverySettingsSchema = SettingsSchema.omit({ effortAssessor: true });
 const requestSchema = z.object({
   id: z.string().uuid(),
   messages: z.array(MessageSchema).min(1).max(1000),
@@ -235,10 +238,12 @@ if (primaryInstance)
     handle("settings:save", (s) => {
       const parsed = SettingsSchema.parse(s);
       if (parsed.provider === "ollama") localEndpoint(parsed.endpoint);
+      if (parsed.effortAssessor?.provider === "ollama")
+        localEndpoint(parsed.effortAssessor.endpoint);
       store.saveSettings(parsed);
     });
     handle("provider:models", (s, refresh) => {
-      const settings = SettingsSchema.parse(s);
+      const settings = discoverySettingsSchema.parse(s);
       const force = z.boolean().optional().parse(refresh) ?? false;
       if (settings.provider === "chatgpt")
         return catalogues.models(settings, force);
@@ -291,6 +296,23 @@ if (primaryInstance)
         throw error;
       } finally {
         pending.delete(req.id);
+      }
+    });
+    handle("effort:assess", async (value) => {
+      const request = AssessmentRequestSchema.parse(value);
+      if (pending.size)
+        throw new Error("A model request is already in progress.");
+      const controller = new AbortController();
+      pending.set(request.id, controller);
+      try {
+        return await assessTask(
+          request,
+          store.settings(),
+          provider,
+          controller,
+        );
+      } finally {
+        pending.delete(request.id);
       }
     });
     handle("provider:cancel", (id) => {

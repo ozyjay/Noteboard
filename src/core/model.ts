@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AssessorSettingsSchema } from "./effort-review/task-assessment";
 import { AttachmentsSchema, WebResearchSchema } from "./research";
 import { ResponseProfileSchema } from "./response-profiles";
 import {
@@ -55,6 +56,7 @@ export const SettingsSchema = z.object({
   appearance: AppearanceSchema.default(defaultAppearance),
   depthReminder: z.number().int().min(1).max(100),
   effortReviewMode: ReviewModeSchema.optional(),
+  effortAssessor: AssessorSettingsSchema.optional(),
   boardEffortReviewModes: z.record(z.string(), ReviewModeSchema).optional(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;

@@ -20,7 +20,11 @@ export default defineConfig({
     },
     {
       name: "desktop",
-      testMatch: ["desktop.spec.ts", "diagnostics-desktop.spec.ts"],
+      testMatch: [
+        "desktop.spec.ts",
+        "diagnostics-desktop.spec.ts",
+        "effort-assessment-desktop.spec.ts",
+      ],
     },
   ],
 });

@@ -12,6 +12,10 @@ import {
   type ModelChoice,
 } from "./core/providers";
 import { WebUrlSchema } from "./core/research";
+import type {
+  AssessmentRequest,
+  ModelAssessment,
+} from "./core/effort-review/task-assessment";
 import { type GenerationActivity } from "./core/generation-progress";
 export interface ChatGPTAccount {
   id: string;
@@ -33,6 +37,7 @@ export interface InquiryBridge {
   getSettings(): Promise<Settings>;
   saveSettings(settings: Settings): Promise<void>;
   models(settings: Settings, refresh?: boolean): Promise<ModelChoice[]>;
+  assessTask?(request: AssessmentRequest): Promise<ModelAssessment>;
   generate(request: GenerationRequest): Promise<GenerationResult>;
   cancel(id: string): Promise<void>;
   onDelta(listener: (event: { id: string; text: string }) => void): () => void;

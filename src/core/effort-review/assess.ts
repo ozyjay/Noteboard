@@ -2,16 +2,14 @@ import type { ModelMetadata } from "../model-catalogue";
 import type { Message, Settings } from "../model";
 import type { EffortAssessment, ReasoningEffort, ReviewMode } from "./records";
 
-export const policyVersion = "1";
-export const assessorVersion = "deterministic-1";
-export type ReviewAction =
-  | "root"
-  | "follow-up"
-  | "highlight"
-  | "revision"
-  | "sanity-check"
-  | "synthesis";
+import {
+  taskTypes,
+  type ReviewAction,
+  type TaskInterpretation,
+} from "./task-assessment";
 
+export const policyVersion = "2";
+export const assessorVersion = "deterministic-2";
 export interface ReviewTask {
   action: ReviewAction;
   prompt: string;
@@ -35,9 +33,32 @@ function classify(task: ReviewTask, messages: Message[]) {
     .replace(/^please\s+/i, "");
   if (!prompt || /^(?:do not|don't|never)\b/i.test(prompt)) return;
   if (/\b(?:and then|as well as|while also)\b|[;]\s*\w/i.test(prompt)) return;
-  if (
-    /^(?:formally verify|verify (?:the |this )?(?:validity|proof|correctness)|prove\b|audit\b|sanity[- ]check\b|check (?:the |this )?(?:proof|calculations?))/i.test(
+  const feasibility =
+    /^(?:can|could|would)\s+(?:(?:i|we)\s+use\b|(?!you\b)[^?\n]+?\s+(?:be used|support|handle)\b)|^is\s+[^?\n]+?\s+suitable\s+for\b|^is it possible to\b/i.test(
       prompt,
+    );
+  const explanation =
+    /^(?:(?:can|could|would) you\s+)?(?:explain|describe|outline)\b|^(?:what\s+(?:is|are|does)|why|how)\b/i.test(
+      prompt,
+    );
+  if (feasibility || explanation) {
+    if (
+      /[.!?]\s*(?:please\s+|(?:can|could|would) you\s+)?(?:prove|verify|audit|write|implement|produce|check)\b|\band\s+(?:also\s+)?(?:prove|verify|audit|write|implement|produce|check)\b/i.test(
+        prompt,
+      )
+    )
+      return;
+    return {
+      level: "medium",
+      rationale: feasibility
+        ? "The request asks about feasibility."
+        : "The request asks for an explanation or an outline.",
+    } as const;
+  }
+  const action = prompt.replace(/^(?:can|could|would) you\s+/i, "");
+  if (
+    /^(?:formally verify|verify\b|prove\b|audit\b|sanity[- ]check\b|check (?:the |this )?(?:proof|calculations?)|(?:write|produce|formalise|formalize|develop)\b[^?\n]{0,150}\bproof\b|use\b[^?\n]{0,100}\bto prove\b)/i.test(
+      action,
     )
   )
     return {
@@ -46,7 +67,7 @@ function classify(task: ReviewTask, messages: Message[]) {
     } as const;
   if (
     /^(?:summari[sz]e|reformat|document|copy|transcribe|format)\b/i.test(
-      prompt,
+      action,
     ) &&
     !/\b(?:verify|audit|prove|evaluate|assess|analyse|analyze|check|design|recommend|decide)\b/i.test(
       prompt,
@@ -56,14 +77,6 @@ function classify(task: ReviewTask, messages: Message[]) {
       level: "low",
       rationale:
         "The request is limited to organising or documenting existing material.",
-    } as const;
-  if (
-    /^(?:explain|describe|what\s+(?:is|are|does)|why\b|how\b)/i.test(prompt) &&
-    !/\b(?:verify|audit|prove|evaluate|assess|formal)\b/i.test(prompt)
-  )
-    return {
-      level: "medium",
-      rationale: "The request asks for an explanation.",
     } as const;
   if (task.action === "synthesis" && prompt === "Integrated explanation")
     return {
@@ -80,6 +93,40 @@ function classify(task: ReviewTask, messages: Message[]) {
   }
 }
 
+function assessorLabel(
+  result: Extract<TaskInterpretation, { source: "model" }>["result"],
+) {
+  return (
+    (result.provider === "ollama" ? "Ollama" : "ChatGPT") +
+    " (" +
+    result.model +
+    ")"
+  );
+}
+
+function assessTaskType(
+  task: ReviewTask,
+  messages: Message[],
+  interpretation?: TaskInterpretation,
+) {
+  if (!interpretation) return classify(task, messages);
+  if (interpretation.source === "human") {
+    const { level, label } = taskTypes[interpretation.taskType];
+    return { level, rationale: "You selected “" + label + "”." };
+  }
+  const { taskType, rationale } = interpretation.result;
+  if (taskType === "uncertain") return;
+  return {
+    level: taskTypes[taskType].level,
+    rationale:
+      assessorLabel(interpretation.result) + " assessed the task. " + rationale,
+  };
+}
+
+export type EffortEvaluation = EffortAssessment & {
+  uncertainty?: "task" | "capability";
+};
+
 export function assessEffort(
   mode: ReviewMode,
   settings: Pick<Settings, "provider" | "reasoningEffort">,
@@ -87,7 +134,8 @@ export function assessEffort(
   task: ReviewTask,
   messages: Message[],
   unavailable?: string,
-): EffortAssessment {
+  interpretation?: TaskInterpretation,
+): EffortEvaluation {
   const advertisedDefault = model?.defaultReasoningEffort;
   if (mode === "off")
     return {
@@ -107,8 +155,10 @@ export function assessEffort(
   const uncertain = (
     rationale: string,
     recommended?: ReasoningEffort,
-  ): EffortAssessment => ({
+    uncertainty: EffortEvaluation["uncertainty"] = "capability",
+  ): EffortEvaluation => ({
     status: "uncertain",
+    uncertainty,
     rationale,
     advertisedDefault,
     recommended,
@@ -118,17 +168,12 @@ export function assessEffort(
       unavailable ??
         "Effort capabilities are unknown. Refresh the model catalogue or select a model.",
     );
-  const classified = classify(task, messages);
-  if (!classified)
-    return uncertain(
-      "The local rules could not classify this task. Clarify the request or change the review policy.",
-    );
+  const classified = assessTaskType(task, messages, interpretation);
   const selected = settings.reasoningEffort ?? advertisedDefault;
   const advertised = (level: string) =>
     model.reasoningEfforts!.some((entry) => entry.effort === level);
-  const recommended = advertised(classified.level)
-    ? classified.level
-    : undefined;
+  const recommended =
+    classified && advertised(classified.level) ? classified.level : undefined;
   const selectedRank =
     selected && Object.hasOwn(ranks, selected)
       ? ranks[selected as ReasoningEffort]
@@ -138,6 +183,19 @@ export function assessEffort(
       "The selected effort cannot be compared. Choose a supported level.",
       recommended,
     );
+  if (!classified) {
+    const result =
+      interpretation?.source === "model" ? interpretation.result : undefined;
+    return uncertain(
+      result
+        ? assessorLabel(result) +
+            " could not classify this task. " +
+            result.rationale
+        : "The local rules could not classify this task.",
+      undefined,
+      "task",
+    );
+  }
   if (selectedRank < ranks[classified.level]! && !recommended)
     return uncertain(
       "The model does not advertise the level recommended by this policy.",

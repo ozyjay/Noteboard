@@ -12,7 +12,7 @@ import {
   reviewBlocked,
   reviewChoice,
   type EffortReview,
-  type ReviewDecision,
+  type ReviewSubmission,
   type ReviewInput,
 } from "../effort-review/useEffortReview";
 import type { EffortReviewRecord } from "../../core/effort-review/records";
@@ -27,7 +27,7 @@ export interface GenerationPreview {
 export type Generate = (
   input: ReviewInput,
   purpose: "explore" | "synthesis",
-  decision?: ReviewDecision,
+  review?: ReviewSubmission,
 ) => Promise<
   Awaited<ReturnType<typeof bridge.generate>> & {
     effortReview: EffortReviewRecord;
@@ -42,12 +42,17 @@ export function useGeneration(
   const [progress, setProgress] = useState<GenerationPreview>();
   const generation = useRef<string | undefined>(undefined),
     cancelled = useRef(false);
-  const generate: Generate = async (input, purpose, decision) => {
+  const generate: Generate = async (input, purpose, review) => {
     if (generation.current) throw new Error("A request is already running.");
     if (effort.saving)
       throw new Error("Wait for the effort policy to finish saving.");
-    const preview = effort.inspect(input);
-    const choice = reviewChoice(preview, decision);
+    const preview = effort.inspect(input, effort.mode, review?.interpretation);
+    const choice = reviewChoice(preview, review?.decision);
+    if (
+      (review?.interpretation && !preview.interpretation) ||
+      (review?.decision && !choice)
+    )
+      throw new Error("The request changed. Review its effort before sending.");
     if (reviewBlocked(preview, choice))
       throw new Error("Resolve EffortReview before sending this request.");
     const { messages, settings } = input;

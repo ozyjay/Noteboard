@@ -233,11 +233,14 @@ export function useNoteComposer({
       setError("Choose a Note to follow up on.");
       return;
     }
+    if (review.assessOnSend) {
+      review.startAssessment();
+      return;
+    }
     try {
-      const decision = review.decision;
-      review.reset();
+      review.resetDecision();
       setSubmitting(true);
-      const result = await generate(input, "explore", decision);
+      const result = await generate(input, "explore", review.submission);
       const n = completedNote(
         snapshot,
         question,

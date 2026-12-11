@@ -46,7 +46,7 @@ Canvas mode checks exercise the visible Auto/Arrange/Read control, automatic thr
 
 Graph layout checks cover free Note movement, whole-branch translation, pointer/keyboard cancellation, direction changes, alignment guides, layout undo/redo, graph-change history invalidation and Board switching. Browser cases exercise mixed-direction tidy previews across all five appearances at normal and overview zoom, explicit Apply/Cancel, measured Below child placement, exact Highlight source navigation and reopening. Geometry tests cover variable sizes, fixed obstacles, spatial sibling order, unchanged generation context and SQLite/JSON direction metadata. The desktop rename/layout scenario reopens moved Notes and their direction preference through SQLite after two application launches. These checks use synthetic Notes and do not exercise live inference.
 
-Browser feature suites live in `tests/browser/`; the browser Playwright project also includes `model-discovery.spec.ts`. The desktop project continues to include only `desktop.spec.ts`. Compare `npx playwright test --list` before and after moving tests, including expanded viewport/style cases. [The refactor inventory](refactor-test-inventory.json) records the starting and resulting case identities.
+Browser feature suites live in `tests/browser/`; the browser Playwright project also includes `model-discovery.spec.ts`. The desktop project includes the desktop smoke, diagnostics and effort assessment suites. Compare `npx playwright test --list` before and after moving tests, including expanded viewport/style cases. [The refactor inventory](refactor-test-inventory.json) records the starting and resulting case identities.
 
 `npm run size:report` reports authored files over 400 lines. `npm run check` includes `size:check`, which requires a bounded exception for files above 500 lines. The exception file explains the retained ChatGPT protocol/credential integration suite.
 
@@ -55,3 +55,5 @@ The delayed-save browser scenario explicitly holds an initial write, queues a ne
 ## Conversation and EffortReview
 
 Conversation checks exercise pinned native follow-ups, exact version paths, explicit reply targets, sibling isolation, outline navigation, bookmarks, reopening and locating turns on the Board. Domain coverage checks JSON validation and close/reopen through SQLite. EffortReview checks task changes, catalogue capability states, draft invalidation and generation gating using synthetic tasks and a mocked ChatGPT catalogue and bridge. The deterministic baseline and mocked requests leave live model acceptance and recommendation effectiveness unverified.
+
+Effort assessment tests cover feasibility and proof requests, manual task types, and mocked Ollama and ChatGPT assessors. They check the restricted assessment payload, timeout, cancellation, stale results and a separate answer submission.

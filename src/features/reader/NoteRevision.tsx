@@ -209,9 +209,12 @@ export function NoteRevision({
         });
       } else {
         const request = reviewInput(prepared);
-        const decision = review.decision;
-        review.reset();
-        const result = await generate(request, "explore", decision);
+        if (review.assessOnSend) {
+          review.startAssessment();
+          return;
+        }
+        review.resetDecision();
+        const result = await generate(request, "explore", review.submission);
         onSave({
           ...common,
           origin: "generated",
@@ -424,9 +427,11 @@ export function NoteRevision({
             >
               {mode === "edit"
                 ? "Save edited version"
-                : mode === "improve"
-                  ? "Check & improve"
-                  : "Generate new version"}
+                : review.assessOnSend
+                  ? "Assess task"
+                  : mode === "improve"
+                    ? "Check & improve"
+                    : "Generate new version"}
             </button>
           </div>
         </form>
