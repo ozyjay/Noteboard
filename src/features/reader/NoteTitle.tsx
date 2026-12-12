@@ -48,7 +48,7 @@ export function NoteTitle({
     </span>
   );
   return (
-    <div className="note-title" data-has-title={Boolean(note.title)}>
+    <div className="note-title">
       <h2 aria-label={displayTitle}>
         {editing ? (
           <input
@@ -102,10 +102,10 @@ export function NoteTitle({
           Enter to save · Escape to cancel · Leave blank to use the prompt.
         </p>
       )}
-      <div className="original-prompt">
-        <strong>Prompt</strong>
+      <details className="original-prompt">
+        <summary>{note.title ? "Original prompt" : "Prompt options"}</summary>
         <p>{prompt}</p>
-      </div>
+      </details>
     </div>
   );
 }

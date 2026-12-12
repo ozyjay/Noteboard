@@ -6,12 +6,21 @@ import { chatGPTExportFixture } from "./fixtures/chatgpt-export";
 import { Store } from "../electron/store";
 import { defaults } from "../src/core/model";
 
-test("macOS unprovisioned desktop reports the signing requirement without changing credentials", async () => {
+test("startup model discovery leaves macOS credentials locked until requested", async () => {
   test.skip(process.platform !== "darwin", "macOS Keychain integration");
   const dir = mkdtempSync(path.join(tmpdir(), "noteboard-touchid-desktop-"));
   const filename = path.join(dir, "chatgpt-credentials.bin");
   const synthetic = Buffer.concat([Buffer.from("NBKC\x01"), Buffer.alloc(48)]);
   writeFileSync(filename, synthetic, { mode: 0o600 });
+  const store = new Store(path.join(dir, "inquiry.sqlite"));
+  store.saveSettings({
+    ...defaults,
+    provider: "chatgpt",
+    model: "fixture-model",
+    chatgptAccountId: "fixture-account",
+    effortReviewMode: "advisory",
+  });
+  store.close();
   const env: Record<string, string> = Object.fromEntries(
     Object.entries(process.env).filter(
       (entry): entry is [string, string] => entry[1] !== undefined,
@@ -24,6 +33,13 @@ test("macOS unprovisioned desktop reports the signing requirement without changi
   try {
     app = await electron.launch({ args: [".", `--user-data-dir=${dir}`], env });
     const page = await app.firstWindow();
+    const logs = () =>
+      readFileSync(path.join(dir, "logs", "diagnostics.jsonl"), "utf8");
+    await expect
+      .poll(logs)
+      .toContain('"event":"ipc.completed","operation":"provider:models"');
+    expect(logs()).not.toContain('"operation":"chatgpt:accounts"');
+    await expect(page.getByRole("alert")).toHaveCount(0);
     const message = await page.evaluate(async () => {
       try {
         await window.inquiry!.chatgptAccounts();
@@ -347,6 +363,7 @@ test("production desktop bridge saves and reopens an inquiry in SQLite", async (
       .getByRole("button", { name: "Save appearance", exact: true })
       .click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.locator(".reader-tools > summary").click();
     await page
       .getByRole("button", { name: "Edit prompt and regenerate", exact: true })
       .click();
@@ -416,7 +433,7 @@ test("production desktop bridge saves and reopens an inquiry in SQLite", async (
     await expect(page.locator(".reader h2").first()).toHaveText(
       "Revised persisted desktop question",
     );
-    await expect(page.locator(".note-meta")).toContainText("HUMAN-EDITED");
+    await expect(page.locator(".note-meta")).toContainText("Human-edited");
     await expect(page.locator(".reader-response .katex")).toHaveCount(1);
     const versions = await page
       .getByLabel("Note version", { exact: true })
@@ -424,6 +441,7 @@ test("production desktop bridge saves and reopens an inquiry in SQLite", async (
       .evaluateAll((options) =>
         options.map((o) => (o as HTMLOptionElement).value),
       );
+    await page.locator(".reader-tools > summary").click();
     await page
       .getByLabel("Note version", { exact: true })
       .selectOption(versions[0]);

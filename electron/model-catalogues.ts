@@ -12,7 +12,11 @@ export class ChatGPTModelCatalogues {
     this.pending.delete(id);
     this.store.deleteModelCatalogue(id);
   }
-  async models(settings: Settings, refresh: boolean): Promise<ModelChoice[]> {
+  async models(
+    settings: Settings,
+    refresh: boolean,
+    canDiscover = true,
+  ): Promise<ModelChoice[]> {
     const id = settings.chatgptAccountId;
     if (!id) throw new Error("Select a ChatGPT account first");
     if (!refresh) {
@@ -21,6 +25,7 @@ export class ChatGPTModelCatalogues {
     }
     const existing = this.pending.get(id);
     if (existing) return existing;
+    if (!canDiscover) return [];
     const request = Promise.resolve().then(async () => {
       const models = await this.discover(settings);
       if (this.pending.get(id) !== request)

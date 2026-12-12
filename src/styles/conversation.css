@@ -47,8 +47,12 @@
 
 .conversation-outline-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   padding-top: 14px;
+}
+.conversation-outline-body select {
+  max-width: 100%;
 }
 
 .conversation-search {
@@ -168,9 +172,16 @@
 }
 
 .conversation-turn-header button,
+.conversation-provenance,
 .conversation-turn-meta {
   color: var(--text-secondary);
   font-size: 12px;
+}
+.conversation-turn-header button {
+  padding: 5px;
+}
+.conversation-provenance {
+  margin: 10px 0 0;
 }
 
 .conversation-turn-meta label,

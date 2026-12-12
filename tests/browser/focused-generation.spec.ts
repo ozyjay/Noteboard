@@ -142,6 +142,7 @@ test("submission streams real activity and opens focused reading with branching 
   ).toBeHidden();
   await expect(page.locator(".topbar")).toBeHidden();
   await expect(page.locator(".canvas")).toHaveAttribute("inert", "");
+  await expect(page.locator(".layout-controls")).toBeHidden();
   await expect(page.locator(".reader-response")).toHaveText(
     "A complete answer about connected ideas.",
   );

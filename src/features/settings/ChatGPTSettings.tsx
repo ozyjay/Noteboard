@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { bridge, type ChatGPTAccount } from "../../bridge";
-import { invalidateChatGPTModels } from "../../model-discovery";
+import {
+  invalidateChatGPTModels,
+  retryEmptyChatGPTModels,
+} from "../../model-discovery";
 export function ChatGPTSettings({
   accountId,
   onAccount,
@@ -23,7 +26,12 @@ export function ChatGPTSettings({
     bridge
       .chatgptAccounts()
       .then((values) => {
-        if (active) setAccounts(values);
+        if (!active) return;
+        setAccounts(values);
+        for (const value of values) {
+          if (value.connected && value.planEnabled)
+            retryEmptyChatGPTModels(value.id);
+        }
       })
       .catch((error) => {
         if (active) onError(String(error));

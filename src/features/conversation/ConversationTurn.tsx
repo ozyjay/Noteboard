@@ -111,53 +111,36 @@ export const ConversationTurn = memo(function ConversationTurn({
           <button
             type="button"
             disabled={busy}
+            aria-label={bookmarked ? "Bookmarked" : "Bookmark"}
             aria-pressed={bookmarked}
+            title={bookmarked ? "Remove bookmark" : "Bookmark"}
             onClick={() => bookmark(turn)}
           >
-            <Bookmark size={15} /> {bookmarked ? "Bookmarked" : "Bookmark"}
+            <Bookmark size={15} aria-hidden="true" />
           </button>
-          <button type="button" disabled={busy} onClick={() => locate(turn)}>
-            <MapPin size={15} /> Locate on Board
+          <button
+            type="button"
+            disabled={busy}
+            aria-label="Locate on Board"
+            title="Locate on Board"
+            onClick={() => locate(turn)}
+          >
+            <MapPin size={15} aria-hidden="true" />
           </button>
         </div>
       </div>
       <h2 className="conversation-question" tabIndex={-1}>
         {prompt}
       </h2>
-      <div className="conversation-turn-meta">
-        <span>
-          {version.provider === "demo"
-            ? "Synthetic demo"
-            : version.origin === "edited"
-              ? "Human-edited"
-              : version.provider}
-          {version.provider !== "demo" &&
-            version.origin !== "edited" &&
-            ` · ${version.model ?? "Unknown model"}`}
-          {version.origin === "generated" &&
-            ` · Requested effort: ${version.reasoningEffort ?? (version.effortReview ? "Model default" : "Unknown")}`}
-          {version.origin === "imported" &&
-            " · Imported · Original effort unknown"}
-        </span>
-        <label>
-          {isReplyTarget ? "Version" : "Pinned version"}
-          <select
-            aria-label={`Version for ${note.title ?? prompt}`}
-            value={version.id}
-            disabled={busy}
-            onChange={(event) =>
-              jump({ noteId: note.id, versionId: event.target.value })
-            }
-          >
-            {note.versions.map((entry, i) => (
-              <option key={entry.id} value={entry.id}>
-                v{i + 1}
-                {entry.id === version.id && !isReplyTarget ? " · Pinned" : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      {version.provider === "demo" && (
+        <p className="conversation-provenance">Synthetic demo</p>
+      )}
+      {version.origin === "edited" && (
+        <p className="conversation-provenance">Human-edited</p>
+      )}
+      {version.origin === "imported" && (
+        <p className="conversation-provenance">Imported from ChatGPT</p>
+      )}
       <ResponseSurface
         {...{
           busy,
@@ -171,6 +154,36 @@ export const ConversationTurn = memo(function ConversationTurn({
         }}
         anchor={undefined}
       />
+      <div className="conversation-turn-meta">
+        {version.provider !== "demo" && version.origin !== "edited" && (
+          <span>
+            {version.model ?? "Unknown model"}
+            {version.origin === "generated" &&
+              ` · Requested effort: ${version.reasoningEffort ?? (version.effortReview ? "Model default" : "Unknown")}`}
+            {version.origin === "imported" && " · Original effort unknown"}
+          </span>
+        )}
+        {note.versions.length > 1 && (
+          <label>
+            {isReplyTarget ? "Version" : "Pinned version"}
+            <select
+              aria-label={`Version for ${note.title ?? prompt}`}
+              value={version.id}
+              disabled={busy}
+              onChange={(event) =>
+                jump({ noteId: note.id, versionId: event.target.value })
+              }
+            >
+              {note.versions.map((entry, i) => (
+                <option key={entry.id} value={entry.id}>
+                  v{i + 1}
+                  {entry.id === version.id && !isReplyTarget ? " · Pinned" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
       <ResearchRecord
         files={versionFiles(version)}
         research={versionResearch(version)}

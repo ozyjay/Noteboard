@@ -4,6 +4,9 @@
 .focus-reading > .workspace > .preview-banner {
   display: none;
 }
+.focus-reading .canvas {
+  visibility: hidden;
+}
 .reader-focused.reader {
   position: absolute;
   inset: 0;
@@ -21,8 +24,7 @@
 .reader-focused > .panel-head > span {
   margin-left: auto;
 }
-.reader-focused .panel-head button[hidden],
-.reader-focused .note-meta[hidden] {
+.reader-focused .panel-head button[hidden] {
   display: none;
 }
 .reader-focused .reader-scroll {
@@ -35,9 +37,6 @@
 .reader-focused .reader-response {
   font-size: calc(16px * var(--reading-scale));
   line-height: 1.8;
-}
-.reader-focused .note-title[data-has-title="false"] .original-prompt {
-  display: none;
 }
 .generation-backdrop {
   background: var(--surface);

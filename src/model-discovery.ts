@@ -20,11 +20,24 @@ export function invalidateChatGPTModels(accountId: string) {
   notify();
 }
 
-async function load(settings: Settings, refresh = false) {
+export function retryEmptyChatGPTModels(accountId: string) {
+  const catalogue = catalogues.get(accountId);
+  if (catalogue && !catalogue.loading && !catalogue.choices.length)
+    invalidateChatGPTModels(accountId);
+}
+
+async function load(
+  settings: Settings,
+  { refresh = false, retryEmpty = false } = {},
+) {
   const id = settings.chatgptAccountId;
   if (!id || settings.provider !== "chatgpt") return;
   const previous = catalogues.get(id);
-  if (previous?.loading || (previous && !refresh)) return;
+  if (
+    previous?.loading ||
+    (previous && !refresh && (!retryEmpty || previous.choices.length))
+  )
+    return;
   const pending: Catalogue = {
     choices: previous?.choices || [],
     loading: true,
@@ -33,13 +46,7 @@ async function load(settings: Settings, refresh = false) {
   catalogues.set(id, pending);
   notify();
   try {
-    const accounts = await bridge.chatgptAccounts();
-    if (catalogues.get(id) !== pending) return;
-    const account = accounts.find((value) => value.id === id);
-    const choices =
-      account?.connected && account.planEnabled
-        ? await bridge.models(settings, refresh)
-        : [];
+    const choices = await bridge.models(settings, refresh);
     if (catalogues.get(id) === pending)
       catalogues.set(id, { choices, loading: false, revision: ++revision });
   } catch (error) {
@@ -68,7 +75,11 @@ export function useChatGPTModels(settings: Settings, enabled: boolean) {
     () => (id && catalogues.get(id)) || empty,
   );
   useEffect(() => {
-    if (enabled && id) void load(settings);
+    // An earlier lookup may have found a locked vault with no saved catalogue.
+    if (enabled && id) void load(settings, { retryEmpty: true });
+  }, [enabled, id]);
+  useEffect(() => {
+    if (enabled && id && catalogue === empty) void load(settings);
   }, [enabled, id, catalogue]);
-  return { ...catalogue, refresh: () => load(settings, true) };
+  return { ...catalogue, refresh: () => load(settings, { refresh: true }) };
 }

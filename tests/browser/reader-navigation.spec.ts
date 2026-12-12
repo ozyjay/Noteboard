@@ -15,6 +15,8 @@ test("editable titles preserve prompts and connected notes navigate both ways af
   const navigation = reader.getByRole("navigation", {
     name: "Connected notes",
   });
+  await expect(navigation).toBeHidden();
+  await reader.locator(".reader-tools > summary").click();
   await expect(navigation).toContainText("This is the starting note.");
   await expect(navigation.getByRole("button")).toHaveCount(2);
   await reader
@@ -65,7 +67,7 @@ test("editable titles preserve prompts and connected notes navigate both ways af
   await expect(editor).toBeFocused();
   await expect(editor).toHaveValue("Systems overview");
   await editor.fill("Systems overview draft");
-  await reader.locator(".original-prompt strong").click();
+  await reader.locator(".original-prompt > summary").click();
   await expect(
     reader.getByRole("heading", {
       name: "Systems overview draft",
@@ -134,6 +136,7 @@ test("takeaway editing is collapsed and preserves the original response after re
     original.notes[0].takeaway,
   );
   const renderedResponse = await page.locator(".reader-response").textContent();
+  await page.locator(".reader-tools > summary").click();
   await page.locator(".takeaway-controls summary").click();
   await expect(editor).toHaveValue(original.notes[0].takeaway);
   await editor.fill("Examine the relationships between the parts.");
@@ -150,6 +153,7 @@ test("takeaway editing is collapsed and preserves the original response after re
     .getByRole("button", { name: "How do complex systems work?", exact: true })
     .click();
   await expect(editor).toBeHidden();
+  await page.locator(".reader-tools > summary").click();
   await page.locator(".takeaway-controls summary").click();
   await expect(editor).toHaveValue(edited.notes[0].takeaway);
   await expect(page.locator(".reader-response")).toHaveText(renderedResponse!);

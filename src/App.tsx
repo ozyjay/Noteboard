@@ -334,7 +334,6 @@ export default function App() {
                 busy={busy}
                 onDeleteNote={() => boardActions.requestDelete(reader.note!.id)}
                 changeBoard={store.changeBoard}
-                appearance={appearanceSettings.appearance}
                 goSource={goSource}
                 branch={composerState.branch}
                 note={reader.note!}

@@ -255,10 +255,8 @@ for (const style of [
       await page.screenshot({
         path: testInfo.outputPath(`${style}-${theme}-reader.png`),
       });
-      if (style === "sticky" || style === "studio") {
-        await expect(page.getByLabel("Note version")).toBeHidden();
-        await page.locator(".reader-tools summary").click();
-      }
+      await expect(page.getByLabel("Note version")).toBeHidden();
+      await page.locator(".reader-tools > summary").click();
       await expect(page.getByLabel("Note version")).toBeVisible();
       const navigation = page.getByRole("navigation", {
         name: "Connected notes",

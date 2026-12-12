@@ -56,6 +56,7 @@ test("revision model choices, failed requests and cancellation preserve the orig
   });
   await page.goto("/");
   await page.locator(".note-card .note-prompt").first().click();
+  await page.locator(".reader-tools > summary").click();
   await page
     .getByRole("button", { name: "Regenerate response", exact: true })
     .click();

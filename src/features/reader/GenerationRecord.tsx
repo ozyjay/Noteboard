@@ -15,6 +15,8 @@ export function GenerationRecord({ version, readingNote, note }: Props) {
         context tokens
       </summary>
       <p>
+        {version?.origin === "imported" &&
+          `Model: ${version.model ?? "Unknown"} · `}
         {new Date(response(readingNote!).createdAt).toLocaleString("en-AU")}
         {version?.origin === "generated" &&
           version.usage &&
@@ -52,7 +54,9 @@ export function GenerationRecord({ version, readingNote, note }: Props) {
         ) : (
           <p>Requested effort: {version.reasoningEffort ?? "Unknown"}</p>
         ))}
-      {version?.origin === "imported" && <p>Original effort: Unknown</p>}
+      {version?.origin === "imported" && (
+        <p>Original generation context, token usage and effort are unknown.</p>
+      )}
       {(response(readingNote!).context ?? []).map((m, i) => (
         <div key={i}>
           <strong>{m.role}</strong>

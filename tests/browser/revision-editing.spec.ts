@@ -8,6 +8,8 @@ test("double-clicking Note text opens editors while single clicks and selection 
   const displayedPrompt = page.getByRole("button", {
     name: "Edit displayed prompt and regenerate",
   });
+  await expect(displayedPrompt).toBeHidden();
+  await page.locator(".original-prompt > summary").click();
   await displayedPrompt.click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await displayedPrompt.dblclick();
@@ -66,6 +68,7 @@ test("Note revisions preserve old Highlights, synthesis sources and prompts afte
     .click();
   await page.getByRole("button", { name: "Board", exact: true }).click();
   await page.locator(".note-card .note-prompt").first().click();
+  await page.locator(".reader-tools > summary").click();
   await page
     .getByRole("button", { name: "Edit prompt and regenerate", exact: true })
     .click();
@@ -125,7 +128,7 @@ test("Note revisions preserve old Highlights, synthesis sources and prompts afte
   await expect(page.getByLabel("Note version", { exact: true })).toContainText(
     "Human-edited",
   );
-  await expect(page.locator(".note-meta")).toContainText("HUMAN-EDITED");
+  await expect(page.locator(".note-meta")).toContainText("Human-edited");
   await expect(page.locator(".reader-response .katex")).toHaveCount(1);
   await page.screenshot({ path: testInfo.outputPath("revision-history.png") });
   await expect
@@ -147,6 +150,7 @@ test("Note revisions preserve old Highlights, synthesis sources and prompts afte
   expect(await page.evaluate(() => getSelection()?.toString())).toBe(
     before.edges[0].highlight.text,
   );
+  await page.locator(".reader-tools > summary").click();
   await page
     .getByLabel("Note version", { exact: true })
     .selectOption(revised.notes[0].versions[3].id);
@@ -189,6 +193,7 @@ test("Note revisions preserve old Highlights, synthesis sources and prompts afte
     .getByRole("button", { name: "Open source Note", exact: true })
     .first()
     .click();
+  await page.locator(".reader-tools > summary").click();
   await expect(page.getByLabel("Note version", { exact: true })).toHaveValue(
     before.notes[0].versions[0].id,
   );

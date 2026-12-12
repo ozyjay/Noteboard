@@ -178,6 +178,14 @@ export class ChatGPTAuth {
       planEnabled: Boolean(a.tokens?.scope.split(" ").includes(permission)),
     }));
   }
+  hasUnlockedPlanAccount(id: string | undefined) {
+    return (
+      this.data?.accounts
+        .find((account) => account.clientId === id)
+        ?.tokens?.scope.split(" ")
+        .includes(permission) ?? false
+    );
+  }
   cancel() {
     this.cancelAttempt?.();
   }

@@ -59,17 +59,19 @@ export function WorkspaceSidebar({
           Noteboard<span className="brand-dot">.</span>
         </span>
       </div>
-      <div className="workspace-label">
-        YOUR WORKSPACE <span>LOCAL</span>
-      </div>
       <button className="new-board" onClick={createBoard} disabled={busy}>
         <Plus size={16} /> New inquiry
       </button>
-      <div className="sidebar-section">
-        <span>BOARDS</span>
-        <span>{boards.length}</span>
-      </div>
-      <nav className="boards">
+      <label className="board-search">
+        <Search size={14} />
+        <input
+          placeholder="Find a Board"
+          aria-label="Find a Board"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </label>
+      <nav className="boards" aria-label="Boards">
         {boards
           .filter((b) => b.title.toLowerCase().includes(search.toLowerCase()))
           .map((b) => (
@@ -117,36 +119,24 @@ export function WorkspaceSidebar({
             </button>
           ))}
       </nav>
-      <label className="board-search">
-        <Search size={14} />
-        <input
-          placeholder="Find a Board"
-          aria-label="Find a Board"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </label>
       <div className="sidebar-spacer" />
-      <div className="sidebar-section">
-        <span>YOUR ARTEFACTS</span>
-        <FileText size={13} />
-      </div>
-      <div className="artefact-list">
-        {board?.artefacts.length ? (
-          board.artefacts.map((a) => (
-            <button key={a.id} disabled={busy} onClick={() => openDocument(a)}>
-              <FileText size={15} />
-              {a.title}
-            </button>
-          ))
-        ) : (
-          <p>
-            Your exploration, brought together.
-            <br />
-            Consolidate Notes to create a document.
-          </p>
-        )}
-      </div>
+      {!!board?.artefacts.length && (
+        <>
+          <div className="sidebar-section">Artefacts</div>
+          <nav className="artefact-list" aria-label="Artefacts">
+            {board.artefacts.map((a) => (
+              <button
+                key={a.id}
+                disabled={busy}
+                onClick={() => openDocument(a)}
+              >
+                <FileText size={15} />
+                {a.title}
+              </button>
+            ))}
+          </nav>
+        </>
+      )}
       <div className="provider-card">
         <span className="status-dot" />
         <div>

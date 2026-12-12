@@ -6,23 +6,6 @@ import {
   type RefObject,
 } from "react";
 
-export function ReaderTools({
-  compact,
-  children,
-}: {
-  compact: boolean;
-  children: ReactNode;
-}) {
-  return compact ? (
-    <details className="reader-tools">
-      <summary>Versions, editing & connected Notes</summary>
-      {children}
-    </details>
-  ) : (
-    <>{children}</>
-  );
-}
-
 export function NoteReader({
   expanded,
   savedWidth,

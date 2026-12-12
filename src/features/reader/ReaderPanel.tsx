@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   type Dispatch,
   type ReactNode,
@@ -16,12 +17,10 @@ import {
 } from "react";
 import { ResearchRecord } from "../../components/ResearchInputs";
 import { annotateContinuation } from "../../core/chatgpt-import";
-import { ancestry, versionFiles } from "../../core/context";
+import { versionFiles } from "../../core/context";
 import {
   edgeLabel,
   highlightLabel,
-  response,
-  type Appearance,
   type Board,
   type Highlight,
   type InquiryEdge,
@@ -58,7 +57,6 @@ export interface ReaderPanelProps {
     >
   >;
   changeBoard: (update: (board: Board) => Board) => void;
-  appearance: Appearance;
   setReaderVersionId: Dispatch<SetStateAction<string | undefined>>;
   read: (id: string, versionId?: string) => void;
   anchor: Highlight | undefined;
@@ -89,7 +87,6 @@ export function ReaderPanel({
   readingNote,
   setRevisionTarget,
   changeBoard,
-  appearance,
   setReaderVersionId,
   read,
   anchor,
@@ -104,6 +101,10 @@ export function ReaderPanel({
   onOpenConversation,
 }: ReaderPanelProps) {
   const backButton = useRef<HTMLButtonElement>(null);
+  const scroll = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!anchor) scroll.current?.scrollTo(0, 0);
+  }, [note.id, version?.id]);
   useEffect(() => {
     if (readerFocused) backButton.current?.focus();
   }, [readerFocused, note.id]);
@@ -124,13 +125,7 @@ export function ReaderPanel({
           </button>
         )}
         <span>
-          <BookOpen size={15} />{" "}
-          {readerFocused &&
-          version?.origin === "generated" &&
-          version.provider === "demo"
-            ? "SYNTHETIC DEMO · NOTE"
-            : "NOTE"}{" "}
-          {String(board!.notes.indexOf(note) + 1).padStart(2, "0")}
+          <BookOpen size={15} /> Note
         </span>
         <button
           hidden={readerFocused}
@@ -165,7 +160,7 @@ export function ReaderPanel({
           <X size={18} />
         </button>
       </div>
-      <div className="reader-scroll">
+      <div className="reader-scroll" ref={scroll}>
         {incoming && (
           <button className="parent-link" onClick={readParent}>
             <ArrowLeft size={13} /> From “{edgeLabel(incoming).slice(0, 60)}”
@@ -191,58 +186,17 @@ export function ReaderPanel({
             }))
           }
         />
-        <ReaderVersionTools
-          focused={readerFocused}
-          onDeleteNote={onDeleteNote}
-          appearance={appearance}
-          version={version}
-          busy={busy}
-          setReaderVersionId={setReaderVersionId}
-          setAnchor={setAnchor}
-          setHighlight={setHighlight}
-          note={note}
-          setRevisionTarget={setRevisionTarget}
-          incoming={incoming}
-          readParent={readParent}
-          board={board}
-          read={read}
-        />
-        {version && (
-          <button
-            type="button"
-            className="secondary reader-follow-up"
-            disabled={busy}
-            onClick={() =>
-              onFollowUp({ noteId: note.id, versionId: version.id })
-            }
-          >
-            Follow up here
-          </button>
-        )}
-        {response(readingNote!).origin === "imported" && (
-          <p className="muted">
-            Imported from ChatGPT · Model:{" "}
-            {response(readingNote!).model ?? "Unknown"}. Original generation
-            context, token estimates and usage are unknown.
-          </p>
-        )}
-        <div className="note-meta" hidden={readerFocused}>
-          <span>
-            {version?.origin === "edited"
-              ? "HUMAN-EDITED"
-              : response(readingNote!).provider === "demo"
-                ? "SYNTHETIC DEMO"
-                : (response(readingNote!).model ?? "Unknown")}
-            {version?.origin === "generated" && version.reasoningEffort
-              ? ` · ${version.reasoningEffort} thinking`
-              : ""}
-          </span>
-          <span>
-            v{note.versions.findIndex((v) => v.id === version!.id) + 1} of{" "}
-            {note.versions.length} · {ancestry(board!, note.id).length - 1}{" "}
-            steps from root
-          </span>
-        </div>
+        <p className="note-meta">
+          {version?.origin === "edited"
+            ? "Human-edited"
+            : version?.origin === "imported"
+              ? "Imported from ChatGPT"
+              : version?.provider === "demo"
+                ? "Synthetic demo"
+                : version?.model}
+          {note.versions.length > 1 &&
+            ` · v${note.versions.findIndex((v) => v.id === version?.id) + 1} of ${note.versions.length}`}
+        </p>
         <ResponseSurface
           busy={busy}
           setHighlight={setHighlight}
@@ -265,69 +219,99 @@ export function ReaderPanel({
             Source Highlight: “{highlightLabel(anchor)}”
           </div>
         )}
-        <details className="takeaway-controls" key={note.id}>
-          <summary>Edit takeaway</summary>
-          <label className="takeaway-editor">
-            TAKEAWAY{" "}
-            <textarea
-              aria-label="Edit Takeaway"
-              value={note.takeaway}
-              onChange={(e) =>
-                changeBoard((b) => ({
-                  ...b,
-                  notes: b.notes.map((n) =>
-                    n.id === note.id ? { ...n, takeaway: e.target.value } : n,
-                  ),
-                }))
-              }
-            />
-          </label>
-        </details>
-        {board!.edges.filter((e) => e.source === note.id).length > 0 && (
-          <div className="existing-branches">
-            <h3>EXPLORED FROM THIS NOTE</h3>
-            {board!.edges
-              .filter((e) => e.source === note.id)
-              .map((e) => (
-                <div key={e.id}>
-                  {e.kind === "native-continuation" ? (
-                    <button onClick={() => read(e.source, e.sourceVersionId)}>
-                      {edgeLabel(e)}
-                    </button>
-                  ) : (
-                    <button onClick={() => setAnchor(e.highlight)}>
-                      “{edgeLabel(e)}”
-                    </button>
-                  )}
-                  {e.kind === "continuation" && e.highlight && (
-                    <button
-                      disabled={busy}
-                      aria-label={`Remove retrospective Highlight for ${board!.notes.find((n) => n.id === e.target)!.prompt}`}
-                      onClick={() => {
-                        changeBoard((b) => annotateContinuation(b, e.id));
-                        setAnchor(undefined);
-                        setHighlight(undefined);
-                      }}
-                    >
-                      Remove Highlight
-                    </button>
-                  )}
-                  <button
-                    aria-label={`Open branch ${edgeLabel(e)}`}
-                    onClick={() => read(e.target)}
-                  >
-                    <ArrowRight size={14} />
-                  </button>
-                </div>
-              ))}
-          </div>
+        {version && (
+          <button
+            type="button"
+            className="secondary reader-follow-up"
+            disabled={busy}
+            onClick={() =>
+              onFollowUp({ noteId: note.id, versionId: version.id })
+            }
+          >
+            Follow up here
+          </button>
         )}
-        <GenerationRecord
-          version={version}
-          readingNote={readingNote}
-          note={note}
-        />
-        {retrospective}
+        <details className="reader-tools">
+          <summary>Note tools</summary>
+          <ReaderVersionTools
+            focused={readerFocused}
+            onDeleteNote={onDeleteNote}
+            version={version}
+            busy={busy}
+            setReaderVersionId={setReaderVersionId}
+            setAnchor={setAnchor}
+            setHighlight={setHighlight}
+            note={note}
+            setRevisionTarget={setRevisionTarget}
+            incoming={incoming}
+            readParent={readParent}
+            board={board}
+            read={read}
+          />
+          <details className="takeaway-controls" key={note.id}>
+            <summary>Edit takeaway</summary>
+            <label className="takeaway-editor">
+              TAKEAWAY{" "}
+              <textarea
+                aria-label="Edit Takeaway"
+                value={note.takeaway}
+                onChange={(e) =>
+                  changeBoard((b) => ({
+                    ...b,
+                    notes: b.notes.map((n) =>
+                      n.id === note.id ? { ...n, takeaway: e.target.value } : n,
+                    ),
+                  }))
+                }
+              />
+            </label>
+          </details>
+          {board!.edges.filter((e) => e.source === note.id).length > 0 && (
+            <div className="existing-branches">
+              <h3>EXPLORED FROM THIS NOTE</h3>
+              {board!.edges
+                .filter((e) => e.source === note.id)
+                .map((e) => (
+                  <div key={e.id}>
+                    {e.kind === "native-continuation" ? (
+                      <button onClick={() => read(e.source, e.sourceVersionId)}>
+                        {edgeLabel(e)}
+                      </button>
+                    ) : (
+                      <button onClick={() => setAnchor(e.highlight)}>
+                        “{edgeLabel(e)}”
+                      </button>
+                    )}
+                    {e.kind === "continuation" && e.highlight && (
+                      <button
+                        disabled={busy}
+                        aria-label={`Remove retrospective Highlight for ${board!.notes.find((n) => n.id === e.target)!.prompt}`}
+                        onClick={() => {
+                          changeBoard((b) => annotateContinuation(b, e.id));
+                          setAnchor(undefined);
+                          setHighlight(undefined);
+                        }}
+                      >
+                        Remove Highlight
+                      </button>
+                    )}
+                    <button
+                      aria-label={`Open branch ${edgeLabel(e)}`}
+                      onClick={() => read(e.target)}
+                    >
+                      <ArrowRight size={14} />
+                    </button>
+                  </div>
+                ))}
+            </div>
+          )}
+          <GenerationRecord
+            version={version}
+            readingNote={readingNote}
+            note={note}
+          />
+          {retrospective}
+        </details>
       </div>
       <HighlightActions
         readerFocused={readerFocused}

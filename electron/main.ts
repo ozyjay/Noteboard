@@ -246,7 +246,11 @@ if (primaryInstance)
       const settings = discoverySettingsSchema.parse(s);
       const force = z.boolean().optional().parse(refresh) ?? false;
       if (settings.provider === "chatgpt")
-        return catalogues.models(settings, force);
+        return catalogues.models(
+          settings,
+          force,
+          force || auth.hasUnlockedPlanAccount(settings.chatgptAccountId),
+        );
       return provider(settings).models(settings);
     });
     handle("provider:generate", async (value) => {

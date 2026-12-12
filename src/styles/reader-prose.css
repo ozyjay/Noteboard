@@ -83,13 +83,9 @@
   line-height: 1.6;
 }
 .note-meta {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 8px;
-  letter-spacing: 0.5px;
+  font-size: 11px;
   color: var(--text-secondary);
-  margin: 17px 0 24px;
+  margin: 8px 0 16px;
 }
 .note-navigation {
   display: grid;
@@ -108,9 +104,14 @@
   letter-spacing: inherit;
 }
 .original-prompt {
-  margin-top: 16px;
+  margin-top: 4px;
+  font-size: 12px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.original-prompt summary {
+  color: var(--text-secondary);
+  cursor: pointer;
 }
 .research-inputs {
   display: grid;

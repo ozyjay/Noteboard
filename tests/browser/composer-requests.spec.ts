@@ -60,6 +60,7 @@ test("ChatGPT per-Note model and effort overrides preserve defaults and context 
         localStorage.setItem("test.usage", "opened");
       },
       models: async () => {
+        if (!connected) return [];
         localStorage.setItem(
           "test.model-discoveries",
           String(
@@ -268,6 +269,7 @@ test("ChatGPT per-Note model and effort overrides preserve defaults and context 
     .getByRole("button", { name: "My ChatGPT inquiry", exact: true })
     .click();
   await expect(page.locator(".reader-response")).toBeVisible();
+  await page.locator(".reader-tools > summary").click();
   await page
     .getByRole("button", { name: "Regenerate response", exact: true })
     .click();

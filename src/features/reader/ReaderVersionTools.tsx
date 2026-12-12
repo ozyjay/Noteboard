@@ -1,10 +1,8 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { response } from "../../core/model";
-import { ReaderTools } from "./NoteReader";
 import type { ReaderPanelProps } from "./ReaderPanel";
 type Props = Pick<
   ReaderPanelProps,
-  | "appearance"
   | "version"
   | "busy"
   | "setReaderVersionId"
@@ -18,7 +16,6 @@ type Props = Pick<
   | "read"
 > & { focused?: boolean; onDeleteNote?: () => void };
 export function ReaderVersionTools({
-  appearance,
   version,
   busy,
   setReaderVersionId,
@@ -34,14 +31,7 @@ export function ReaderVersionTools({
   onDeleteNote,
 }: Props) {
   return (
-    <ReaderTools
-      key={appearance.noteStyle}
-      compact={
-        focused ||
-        appearance.noteStyle === "sticky" ||
-        appearance.noteStyle === "studio"
-      }
-    >
+    <>
       <div className="note-revisions">
         {focused && (
           <button disabled={busy} onClick={onDeleteNote}>
@@ -135,6 +125,6 @@ export function ReaderVersionTools({
           <p className="muted">No subsequent notes yet.</p>
         )}
       </nav>
-    </ReaderTools>
+    </>
   );
 }

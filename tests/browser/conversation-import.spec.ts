@@ -157,6 +157,7 @@ test("imported chains retain retrospective anchors, branching context and synthe
   await page.locator(".edge-label").click();
   await expect(page.locator(".anchor-info")).toContainText("term");
   expect(await page.evaluate(() => getSelection()?.toString())).toBe("term");
+  await page.locator(".reader-tools > summary").click();
   await page
     .getByRole("button", {
       name: "Remove retrospective Highlight for Explain the second term",

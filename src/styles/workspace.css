@@ -31,24 +31,7 @@
 .brand-dot {
   color: var(--accent);
 }
-.workspace-label {
-  font-size: 9px;
-  letter-spacing: 1.3px;
-  color: var(--text-secondary);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-weight: 650;
-}
-.workspace-label span {
-  font-size: 8px;
-  letter-spacing: 0.8px;
-  background: var(--surface-muted);
-  padding: 4px 6px;
-  border-radius: 3px;
-}
 .new-board {
-  margin-top: 12px;
   width: 100%;
   padding: 11px;
   border: 1px solid var(--border);
@@ -143,12 +126,6 @@
 .artefact-list {
   max-height: 22vh;
   overflow: auto;
-}
-.artefact-list p {
-  font-size: 11px;
-  line-height: 1.8;
-  color: var(--text-secondary);
-  margin: 0 4px 26px;
 }
 .artefact-list button {
   font-size: 11px;

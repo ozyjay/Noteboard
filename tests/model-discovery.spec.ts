@@ -55,6 +55,7 @@ test("ChatGPT catalogues isolate accounts, ignore late results and recover throu
         }));
       },
       models: async (settings) => {
+        if (!connected) return [];
         const id = settings.chatgptAccountId!;
         localStorage.setItem(
           `calls.${id}`,
